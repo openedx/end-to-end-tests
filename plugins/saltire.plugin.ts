@@ -21,9 +21,10 @@
  *   partition of the LMS's site, for launches in the block's iframe.
  * - **Registration** is saLTIre's Security Model form in RS256 mode, saved.
  * - **A launch** is read from the page it landed on: saLTIre shows the raw
- *   `id_token` it received, which is decoded here and verified against the
- *   platform's keyset. saLTIre keeps no launch history, so a launch can only be
- *   read from its window or frame.
+ *   `id_token` it received, which is verified here as the bundled tool verifies
+ *   one (`scripts/lti-tool/jwt.mts`, plus the audience, issuer and deployment;
+ *   the nonce is saLTIre's own). saLTIre keeps no launch history, so a launch can
+ *   only be read from its window or frame.
  * - **Services** are saLTIre's own service cards, driven on the session's page;
  *   each call is an XHR (`/tp-*.php`) whose JSON answer carries the platform's
  *   whole HTTP exchange, which is what is reported back.
@@ -35,8 +36,6 @@
  *
  * Setup, limits and what it was validated against: docs/lti.md.
  */
-
-import { createPublicKey, verify, type webcrypto } from 'node:crypto';
 
 import type { APIRequestContext, BrowserContext, Cookie, Page } from '@playwright/test';
 
@@ -52,6 +51,7 @@ import {
   type LtiServiceResponse,
   type Memberships,
 } from '../src/api';
+import { verifyJwt, type Jwks } from '../scripts/lti-tool/jwt.mts';
 import type {
   LtiDeepLinkChoice,
   LtiLaunchSource,
@@ -190,18 +190,10 @@ export function contentItemFromResponseBody(
 const stringOrUndefined = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
-/** True when an RS256 JWT verifies against one of `keys`. */
-function verifiesAgainst(token: string, keys: readonly webcrypto.JsonWebKey[]): boolean {
-  const [header, payload, signature] = token.split('.') as [string, string, string];
-  const kid = (JSON.parse(Buffer.from(header, 'base64url').toString()) as { kid?: string }).kid;
-  const jwk = keys.find((k) => (k as { kid?: string }).kid === kid) ?? keys[0];
-  if (jwk === undefined) return false;
-  return verify(
-    'RSA-SHA256',
-    Buffer.from(`${header}.${payload}`),
-    createPublicKey({ key: jwk, format: 'jwk' }),
-    Buffer.from(signature, 'base64url'),
-  );
+/** The client id a token is for: its `aud` (the first, when a list). */
+function clientIdOf(claims: Readonly<Record<string, unknown>>): string {
+  const aud: unknown = Array.isArray(claims.aud) ? (claims.aud as unknown[])[0] : claims.aud;
+  return typeof aud === 'string' ? aud : '';
 }
 
 /** What saLTIre's service XHRs answer: the platform's HTTP exchange. */
@@ -274,7 +266,7 @@ class SaltireSession implements LtiToolSession {
     const p = this.page;
     // After a launch or a service call the page shows another view; the form
     // is on the Security Model one (its script must be ready to switch views).
-    await this.declineModals();
+    // The reload also clears any modal still open.
     await p.reload({ waitUntil: 'networkidle', timeout: TIMEOUTS.navigation });
     await p.locator(S.securityModel).click();
     await p.locator(S.signatureMethod).selectOption('RS256');
@@ -333,11 +325,13 @@ class SaltireSession implements LtiToolSession {
     try {
       const registration = this.registration;
       if (registration === undefined) throw new Error('The session registered no platform.');
-      const keyset = (await (await this.request.get(registration.keysetUrl)).json()) as {
-        keys?: webcrypto.JsonWebKey[];
-      };
-      if (!verifiesAgainst(token, keyset.keys ?? []))
-        throw new Error('The signature does not verify.');
+      const keyset = (await (await this.request.get(registration.keysetUrl)).json()) as Jwks;
+      // The signature (by the token's `kid`), `exp` and `iat`, as the bundled
+      // tool checks them. The nonce is saLTIre's own: it checks it itself.
+      verifyJwt(token, { keys: keyset.keys ?? [] }, Date.now() / 1000);
+      if (clientIdOf(claims) !== registration.clientId) {
+        throw new Error(`The token is for client ${clientIdOf(claims)}, not this session's.`);
+      }
       if (claims.iss !== registration.issuer)
         throw new Error(`Unexpected issuer ${String(claims.iss)}.`);
       if (claims[LTI_CLAIM.deploymentId] !== registration.deploymentId) {
@@ -350,14 +344,13 @@ class SaltireSession implements LtiToolSession {
       error = failure instanceof Error ? failure.message : String(failure);
     }
     this.launchesRead += 1;
-    const aud: unknown = Array.isArray(claims.aud) ? (claims.aud as unknown[])[0] : claims.aud;
     return {
       // Newer than any `after` from this session: reads are in order.
       id: (source.after?.id ?? 0) + this.launchesRead,
       receivedAt: new Date().toISOString(),
       verified: error === undefined,
       ...(error === undefined ? {} : { error }),
-      clientId: typeof aud === 'string' ? aud : '',
+      clientId: clientIdOf(claims),
       messageType: stringOrUndefined(claims[LTI_CLAIM.messageType]),
       targetLinkUri: stringOrUndefined(claims[LTI_CLAIM.targetLinkUri]),
       resourceLinkId: stringOrUndefined(resourceLink?.id),
@@ -368,7 +361,8 @@ class SaltireSession implements LtiToolSession {
   // --- Services: saLTIre's cards on the session's own page ------------------
 
   private async openCard(id: string): Promise<void> {
-    await this.declineModals();
+    // Only a modal already open can be in the way here: none follows a click.
+    await this.declineModals({ waitForNext: false });
     await this.page.locator(S.servicesMenu).click();
     await this.page.locator(S.card(id)).click();
   }
@@ -385,7 +379,7 @@ class SaltireSession implements LtiToolSession {
     );
     await action();
     const response = await answer;
-    await this.declineModals();
+    await this.declineModals({ waitForNext: true });
     const json = (await response.json()) as SaltireServiceAnswer;
     const http = json.http ?? {};
     let body: unknown = http.responseJson ?? http.response ?? '';
@@ -403,15 +397,22 @@ class SaltireSession implements LtiToolSession {
    * Declines saLTIre's follow-up modals ("View service request?", "View request
    * message?") until none is left, and closes any other modal still open (a
    * request viewer, an alert), so the next control can be clicked.
+   *
+   * `waitForNext` is for just after a service call, whose answer saLTIre
+   * follows with a chain of modals, each opening just after the previous one
+   * closes; it waits up to {@link NEXT_MODAL_WAIT_MS} for each. Without it,
+   * only the modals open now are closed, at no cost when there are none.
    */
-  private async declineModals(): Promise<void> {
+  private async declineModals({ waitForNext }: { readonly waitForNext: boolean }): Promise<void> {
     const modal = this.page.locator('.modal.show');
     for (let i = 0; i < MAX_FOLLOW_UP_MODALS; i++) {
-      const shown = await modal
-        .first()
-        .waitFor({ state: 'visible', timeout: NEXT_MODAL_WAIT_MS })
-        .then(() => true)
-        .catch(() => false);
+      const shown = waitForNext
+        ? await modal
+            .first()
+            .waitFor({ state: 'visible', timeout: NEXT_MODAL_WAIT_MS })
+            .then(() => true)
+            .catch(() => false)
+        : await modal.first().isVisible();
       if (!shown) return;
       const current = modal.first();
       // saLTIre's own button labels (its markup, not the platform's).
@@ -440,7 +441,17 @@ class SaltireSession implements LtiToolSession {
     // saLTIre's own section labels (its markup, not the platform's).
     const toggle = this.page.locator(`${S.ags.card} button`, { hasText: AGS_SECTIONS[section] });
     const field = section === 'score' ? S.ags.scoreUrl : S.ags.containerUrl;
+    // The sections are an accordion: opening one collapses the other with a
+    // transition. Read a section's state only once no transition is running,
+    // or a section still collapsing reads as open.
+    const settled = () =>
+      this.page
+        .locator(`${S.ags.card} .collapsing`)
+        .first()
+        .waitFor({ state: 'detached', timeout: TIMEOUTS.expect });
+    await settled();
     if (!(await this.page.locator(field).isVisible())) await toggle.click();
+    await settled();
     await this.page.locator(field).waitFor();
   }
 

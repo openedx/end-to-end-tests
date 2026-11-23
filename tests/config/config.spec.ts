@@ -427,6 +427,29 @@ test.describe('loadConfig — the LTI test tool', { tag: '@unit' }, () => {
     });
   });
 
+  test('rejects the bundled tool for an HTTPS LMS, and points at saltire', () => {
+    const issues = issuesFrom(() =>
+      loadConfig({
+        LMS_BASE_URL: 'https://lms.example.org',
+        APPS_BASE_URL: 'https://apps.example.org',
+        CAPABILITIES: 'lti,lti-tool',
+      }),
+    );
+    expect(issues.join('\n')).toContain('cannot be launched from an HTTPS LMS');
+    expect(issues.join('\n')).toContain('LTI_TOOL_PROVIDER=saltire');
+  });
+
+  test('takes an HTTPS LMS when another provider is selected', () => {
+    const config = loadConfig({
+      LMS_BASE_URL: 'https://lms.example.org',
+      APPS_BASE_URL: 'https://apps.example.org',
+      CAPABILITIES: 'lti,lti-tool',
+      LTI_TOOL_PROVIDER: 'saltire',
+      CUSTOM_LTI_TOOL_PROVIDER_PLUGINS: './plugins/saltire.plugin.ts',
+    });
+    expect(config.ltiTool).toBeUndefined();
+  });
+
   test('rejects a tool host off the LMS site, or the LMS host itself', () => {
     for (const url of ['http://lti.example.com:8765', 'http://local.openedx.io:8765']) {
       const issues = issuesFrom(() =>

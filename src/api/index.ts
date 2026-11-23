@@ -106,6 +106,7 @@ export {
   allowLtiPiiSharing,
   configureLti13Block,
   createLtiStoreConfiguration,
+  deleteLtiStoreConfiguration,
   ltiEditorOffersConfigType,
   parseLtiDeepLinkedItems,
   parseLtiLaunchInfo,

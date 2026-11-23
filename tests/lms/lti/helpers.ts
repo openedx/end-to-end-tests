@@ -50,11 +50,16 @@ export async function ltiUnit(
 }
 
 /**
- * Where a block launches when the case is not about where: inline when the tool
- * can be launched in the block's iframe, else in a new window.
+ * Where a block launches when the case is not about where: inline when the
+ * target declares `lti-tool-inline` and the tool can be launched in the block's
+ * iframe, else in a new window. A target leaves `lti-tool-inline` out when it
+ * cannot frame the tool (its frame policy blocks it), so the provider's own
+ * feature is not enough.
  */
-export function launchTargetFor(tool: LtiToolSession): 'iframe' | 'new_window' {
-  return tool.features.has('inline') ? 'iframe' : 'new_window';
+export function launchTargetFor(config: AppConfig, tool: LtiToolSession): 'iframe' | 'new_window' {
+  return config.capabilities.has('lti-tool-inline') && tool.features.has('inline')
+    ? 'iframe'
+    : 'new_window';
 }
 
 /**

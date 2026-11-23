@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 
 import type { AppConfig } from '../config';
-import { openAdminForm, postAdminForm } from './django-admin';
+import { assertAdminPage, deleteAdminRow, openAdminForm, postAdminForm } from './django-admin';
 import { ApiError } from './errors';
 import { STUDIO_JSON_ACCEPT, studioJson, studioOrigin } from './studio-origin';
 import { XBLOCK_PATH, updateXBlock } from './xblock';
@@ -185,21 +185,44 @@ export async function readLtiLaunchInfo(
   return { ...info, issuer: config.baseUrls.lms };
 }
 
-/** The Django admin form that turns LTI personal-data sharing on for one course. */
-const LTI_PII_SHARING_ADMIN_PATH = '/admin/lti_consumer/courseallowpiisharinginltiflag/add/';
+/** The Django admin for LTI personal-data sharing, one keyed row per course. */
+const LTI_PII_SHARING_ADMIN = '/admin/lti_consumer/courseallowpiisharinginltiflag';
+
+/**
+ * Whether a course's current `CourseAllowPIISharingInLTIFlag` row is enabled,
+ * read from the admin change list (which lists each course's current row,
+ * searchable by course id).
+ */
+async function ltiPiiSharingAllowed(
+  adminSession: APIRequestContext,
+  config: AppConfig,
+  courseKey: string,
+): Promise<boolean> {
+  const url = `${config.baseUrls.lms}${LTI_PII_SHARING_ADMIN}/?q=${encodeURIComponent(courseKey)}`;
+  const response = await adminSession.get(url);
+  const html = await response.text();
+  assertAdminPage(html, response.status(), url, 'The LTI personal-data sharing change list');
+  return (html.match(/<tr>[\s\S]*?<\/tr>/g) ?? []).some(
+    (row) =>
+      row.includes(`<td class="field-course_id">${courseKey}</td>`) &&
+      /<td class="field-enabled">\s*<img[^>]*alt="True"/.test(row),
+  );
+}
 
 /**
  * Lets a course's LTI blocks offer to share personal data (username, full name,
  * email) — the site operator's `CourseAllowPIISharingInLTIFlag`, a keyed
- * configuration row, saved as a new current row. `adminSession` is an LMS
- * Django session for a superuser.
+ * configuration row. Adds a row only when the course's current one is not
+ * already enabled, so repeated runs leave one row per course. `adminSession` is
+ * an LMS Django session for a superuser.
  */
 export async function allowLtiPiiSharing(
   adminSession: APIRequestContext,
   config: AppConfig,
   courseKey: string,
 ): Promise<void> {
-  const url = `${config.baseUrls.lms}${LTI_PII_SHARING_ADMIN_PATH}`;
+  if (await ltiPiiSharingAllowed(adminSession, config, courseKey)) return;
+  const url = `${config.baseUrls.lms}${LTI_PII_SHARING_ADMIN}/add/`;
   const what = `Allowing LTI personal-data sharing in ${courseKey}`;
   const { token } = await openAdminForm(adminSession, url, what);
   await postAdminForm(adminSession, url, token, { course_id: courseKey, enabled: 'on' }, what);
@@ -211,8 +234,8 @@ export async function allowLtiPiiSharing(
  */
 export const LTI_EXTERNAL_CONFIG_FLAG = 'lti_consumer.enable_external_config_filter';
 
-/** LTI Store's admin form for a reusable configuration. */
-const LTI_STORE_ADMIN_PATH = '/admin/lti_store/externallticonfiguration/add/';
+/** LTI Store's admin for reusable configurations. */
+const LTI_STORE_ADMIN = '/admin/lti_store/externallticonfiguration';
 
 /** An LTI 1.3 configuration to keep in LTI Store. */
 export interface LtiStoreConfiguration {
@@ -244,7 +267,7 @@ export async function createLtiStoreConfiguration(
   config: AppConfig,
   configuration: LtiStoreConfiguration,
 ): Promise<string> {
-  const url = `${config.baseUrls.lms}${LTI_STORE_ADMIN_PATH}`;
+  const url = `${config.baseUrls.lms}${LTI_STORE_ADMIN}/add/`;
   const what = `Keeping the LTI configuration ${configuration.slug} in LTI Store`;
   const { token } = await openAdminForm(adminSession, url, what);
   await postAdminForm(
@@ -274,6 +297,38 @@ export async function createLtiStoreConfiguration(
     what,
   );
   return `lti_store:${configuration.slug}`;
+}
+
+/**
+ * Deletes the LTI Store configuration named `name` (a site-wide row, so a run
+ * removes what it created). Found by name in the change list, which lists the
+ * newest first; throws when it is not there.
+ */
+export async function deleteLtiStoreConfiguration(
+  adminSession: APIRequestContext,
+  config: AppConfig,
+  name: string,
+): Promise<void> {
+  const listUrl = `${config.baseUrls.lms}${LTI_STORE_ADMIN}/`;
+  const response = await adminSession.get(listUrl);
+  const html = await response.text();
+  assertAdminPage(html, response.status(), listUrl, 'The LTI Store change list');
+  const pk = (html.match(/<tr>[\s\S]*?<\/tr>/g) ?? [])
+    .filter((row) => row.includes(`<td class="field-name">${name}</td>`))
+    .map((row) => new RegExp(`href="${LTI_STORE_ADMIN}/(\\d+)/change/`).exec(row)?.[1])
+    .find((id) => id !== undefined);
+  if (pk === undefined) {
+    throw new ApiError(`No LTI Store configuration named ${name} to delete.`, {
+      status: response.status(),
+      url: listUrl,
+      body: '',
+    });
+  }
+  await deleteAdminRow(
+    adminSession,
+    `${config.baseUrls.lms}${LTI_STORE_ADMIN}/${pk}/delete/`,
+    `Deleting the LTI Store configuration ${name}`,
+  );
 }
 
 /**

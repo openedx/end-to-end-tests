@@ -98,7 +98,7 @@ test.describe(
       void studioAuthorSession;
       const { courseKey } = contentCourse;
       const unit = await ltiUnit(page.request, config, courseKey, ltiLabel('no nrps', testInfo));
-      const target = launchTargetFor(ltiTool);
+      const target = launchTargetFor(config, ltiTool);
       const { blockKey } = await seedReadyLtiBlock(page.request, config, ltiTool, unit.usageKey, {
         nrps: false,
         launchTarget: target,

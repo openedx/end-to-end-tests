@@ -127,25 +127,41 @@ How it works:
   partition used by the block's iframe, so inline launches reach the right
   session.
 - **Reading a launch:** saLTIre keeps no launch history, so a launch is read
-  from the window or frame it landed in. Its raw `id_token` is verified against
-  the platform's keyset, exactly as with `local`.
+  from the window or frame it landed in. Its raw `id_token` is checked as the
+  `local` tool checks one: the signature against the platform's keyset (by the
+  token's `kid`), `exp` and `iat`, the audience, issuer and deployment. The one
+  check left to saLTIre is the nonce, which saLTIre itself issued.
 - **Calling services:** service calls go through saLTIre's own service pages,
   and report the platform's HTTP status and body.
 
 Things to know:
 
 - **Validation:** the plugin was checked against a public `main` instance on
-  2026-11-20, with saLTIre 3.3.2. Launches (inline and new window), both AGS
-  modes, NRPS, deep linking, personal-data consent and LTI Store all passed.
+  2026-11-20 and 2026-11-23, with saLTIre 3.3.2, case by case as the specs do:
+  - **Launches:** set up in the editor, inline and in a new window; learner and
+    course-staff roles; a duplicated component.
+  - **Services:** both AGS modes, NRPS and their refusals.
+  - **Deep linking**, with a republish after each pick.
+  - **Personal data:** none shared, each field alone, cancel, inline consent.
+  - **LTI Store.**
+
+  `LTI-001` and `LTI-002` reproduce there too.
 - **Fragility:** saLTIre is a third party with no published rate limits. Run it
   on demand, not in scheduled CI. Its markup can change; the plugin anchors on
   saLTIre's element ids.
 - **Slower runs:** each test opens a session and drives saLTIre's pages, which
   adds seconds per call.
 - **Admin-account steps:** the personal-data and LTI Store cases need the admin
-  account. They set course-scoped switches in Django admin: the course's
-  data-sharing flag, the reusable-configuration flag override and the store
-  configuration. Leave those cases out on an instance where that isn't welcome.
+  account, and change Django admin:
+  - **The course's data-sharing flag** (course-scoped): added once per course,
+    and left on.
+  - **The reusable-configuration flag override** (course-scoped): turned on for
+    the case and neutralized after it. Override rows can't be deleted, so each
+    run adds two.
+  - **The store configuration** (site-wide): created for the case and deleted
+    after it.
+
+  Leave those cases out on an instance where that isn't welcome.
 
 ## LTI Store
 
@@ -157,7 +173,8 @@ consumer's configuration filter.
   wired into `OPEN_EDX_FILTERS_CONFIG`.
 - **What the suite does:** it creates a configuration and turns the course's
   `lti_consumer.enable_external_config_filter` flag on through the admin
-  account.
+  account, then deletes the configuration and neutralizes the flag once the
+  case ends.
 - **In CI:** the `lti` profile (`.ci/profiles.json`) runs only this case. It
   uses its own `main` image variant with the plugin installed
   (`.ci/tutor/e2e_lti.py`, `.ci/seed/lti.sh`).

@@ -348,6 +348,18 @@ function parseLtiTool(
   lmsUrl: URL,
   issues: string[],
 ): LtiToolConfig | undefined {
+  // The bundled tool serves plain HTTP: an HTTPS LMS blocks it in the block's
+  // iframe (mixed content), and its deep-linking post would leave an HTTPS page.
+  if (lmsUrl.protocol === 'https:') {
+    issues.push(
+      `The bundled LTI tool (LTI_TOOL_PROVIDER=${LOCAL_LTI_TOOL_PROVIDER}) serves plain HTTP, ` +
+        `so it cannot be launched from an HTTPS LMS (${lmsUrl.origin}). For a public HTTPS ` +
+        'instance use the saltire provider (LTI_TOOL_PROVIDER=saltire, ' +
+        'CUSTOM_LTI_TOOL_PROVIDER_PLUGINS=./plugins/saltire.plugin.ts; see docs/lti.md), ' +
+        'or leave lti-tool out of CAPABILITIES.',
+    );
+    return undefined;
+  }
   const url =
     value === undefined
       ? new URL(`http://lti.${lmsUrl.hostname}:${DEFAULT_LTI_TOOL_PORT}`)

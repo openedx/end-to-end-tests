@@ -42,7 +42,7 @@ async function launchedGradedBlock(
   agsMode: 'declarative' | 'programmatic',
 ): Promise<{ unit: AuthoredUnit; blockKey: string; launch: LtiLaunch }> {
   const unit = await ltiUnit(author, config, courseKey, label, { gradedAs: ASSIGNMENT_TYPE });
-  const target = launchTargetFor(tool);
+  const target = launchTargetFor(config, tool);
   const { blockKey } = await seedReadyLtiBlock(author, config, tool, unit.usageKey, {
     hasScore: true,
     weight: 10,

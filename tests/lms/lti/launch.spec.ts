@@ -220,7 +220,7 @@ test.describe('LTI 1.3 launches', { tag: [...LTI_TAGS] }, () => {
       // Seeding reads the block's registration from Studio, which creates its
       // LTI configuration; a duplicate of a configured block shares its
       // client id (a never-rendered one would get its own).
-      const target = launchTargetFor(ltiTool);
+      const target = launchTargetFor(config, ltiTool);
       const original = await seedReadyLtiBlock(page.request, config, ltiTool, unit.usageKey, {
         launchTarget: target,
       });

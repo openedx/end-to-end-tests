@@ -8,7 +8,9 @@ import { LTI_EDITOR_SELECTORS, TIMEOUTS, getRunId, type AppConfig } from '../../
 import {
   LTI_EXTERNAL_CONFIG_FLAG,
   availableComponentTypes,
+  clearCourseFlagOverride,
   createLtiStoreConfiguration,
+  deleteLtiStoreConfiguration,
   fetchContainer,
   fetchXBlock,
   ltiEditorOffersConfigType,
@@ -91,40 +93,56 @@ async function launchStoredConfiguration(
   });
   expect(filterKey).toBe(`lti_store:${slug}`);
 
-  // The author adds an LTI Consumer and points it at the stored configuration.
-  const request = c.page.request;
-  const unit = await ltiUnit(request, c.config, c.courseKey, ltiLabel('store', testInfo));
-  await c.studioUnitPage.goto(unit.usageKey);
-  const tiles = availableComponentTypes(await fetchContainer(request, c.config, unit.usageKey));
-  const blockKey = await c.studioUnitPage.addAdvancedComponent(
-    tiles.indexOf('advanced'),
-    'lti_consumer',
-  );
-  // The course flag reaches Studio's editor once its cached state refreshes.
-  await expect
-    .poll(() => ltiEditorOffersConfigType(request, c.config, blockKey), {
-      message: 'the LTI editor offers reusable configurations in this course',
-      timeout: TIMEOUTS.contentPublish,
-    })
-    .toBe(true);
-  const editor = new StudioLtiEditor(await c.studioUnitPage.openLegacyEditor(blockKey));
-  await editor.useReusableConfiguration(filterKey);
-  await c.studioUnitPage.saveLegacyEditor(editor.frame, LTI_EDITOR_SELECTORS.save, {
-    handler: 'submit_studio_edits',
-  });
+  // The configuration is site-wide and the override outlives the test: both are
+  // removed (the override neutralized, since its rows cannot be deleted) however
+  // the case ends, so a shared instance does not collect them.
+  try {
+    // The author adds an LTI Consumer and points it at the stored configuration.
+    const request = c.page.request;
+    const unit = await ltiUnit(request, c.config, c.courseKey, ltiLabel('store', testInfo));
+    await c.studioUnitPage.goto(unit.usageKey);
+    const tiles = availableComponentTypes(await fetchContainer(request, c.config, unit.usageKey));
+    const blockKey = await c.studioUnitPage.addAdvancedComponent(
+      tiles.indexOf('advanced'),
+      'lti_consumer',
+    );
+    // The course flag reaches Studio's editor once its cached state refreshes.
+    await expect
+      .poll(() => ltiEditorOffersConfigType(request, c.config, blockKey), {
+        message: 'the LTI editor offers reusable configurations in this course',
+        timeout: TIMEOUTS.contentPublish,
+      })
+      .toBe(true);
+    const editor = new StudioLtiEditor(await c.studioUnitPage.openLegacyEditor(blockKey));
+    await editor.useReusableConfiguration(filterKey);
+    await c.studioUnitPage.saveLegacyEditor(editor.frame, LTI_EDITOR_SELECTORS.save, {
+      handler: 'submit_studio_edits',
+    });
 
-  const { metadata } = await fetchXBlock(request, c.config, blockKey);
-  expect(metadata).toMatchObject({ config_type: 'external', external_config: filterKey });
-  // Where it launches is not this case's subject: wherever the tool can be launched.
-  const target = launchTargetFor(c.tool);
-  await updateXBlock(request, c.config, blockKey, { metadata: { launch_target: target } });
-  const info = await readLtiLaunchInfo(request, c.config, blockKey);
-  await c.tool.register(info);
-  await c.studioUnitPage.publish();
+    const { metadata } = await fetchXBlock(request, c.config, blockKey);
+    expect(metadata).toMatchObject({ config_type: 'external', external_config: filterKey });
+    // Where it launches is not this case's subject: wherever the tool can be launched.
+    const target = launchTargetFor(c.config, c.tool);
+    await updateXBlock(request, c.config, blockKey, { metadata: { launch_target: target } });
+    const info = await readLtiLaunchInfo(request, c.config, blockKey);
+    await c.tool.register(info);
+    await c.studioUnitPage.publish();
 
-  await openUnitAs(c.learner, c.courseKey, unit, c.tool);
-  const launch = await launchFrom(c.tool, c.learner.unitPage, blockKey, target);
-  return { slug, info, blockKey, launch };
+    await openUnitAs(c.learner, c.courseKey, unit, c.tool);
+    const launch = await launchFrom(c.tool, c.learner.unitPage, blockKey, target);
+    return { slug, info, blockKey, launch };
+  } finally {
+    await c.adminLms(async (admin) => {
+      await deleteLtiStoreConfiguration(admin, c.config, slug);
+      await clearCourseFlagOverride(
+        admin,
+        c.config,
+        c.courseKey,
+        LTI_EXTERNAL_CONFIG_FLAG,
+        `e2e run ${getRunId()}`,
+      );
+    });
+  }
 }
 
 test.describe(
