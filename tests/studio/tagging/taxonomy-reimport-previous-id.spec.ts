@@ -1,27 +1,21 @@
-import type { APIRequestContext } from '@playwright/test';
-
-import {
-  addTag,
-  buildSection,
-  fetchObjectTagCounts,
-  fetchObjectTags,
-  importTags,
-  previewTagsImport,
-  setObjectTags,
-  tagCountFor,
-} from '../../../src/api';
+import { addTag, fetchObjectTagCounts, setObjectTags, tagCountFor } from '../../../src/api';
 import { checkA11y } from '../../../src/a11y';
 import { TAXONOMY_SELECTORS, TIMEOUTS, getRunId, type AppConfig } from '../../../src/config';
-import { expect, test, type CompetencyAdminApi, type TaxonomyAdmin } from '../../../src/fixtures';
+import { expect, test, type TaxonomyAdmin } from '../../../src/fixtures';
 import {
   COMPETENCY_SETS,
+  appliedValues,
+  authorUnit,
   clearObjectTagsBestEffort,
   competencyImportFile,
   deleteTaxonomiesBestEffort,
   downloadText,
+  internalIdOf,
   parseExportedIds,
   readTagIds,
+  reimportThroughApi,
   renameCompetencyIds,
+  seedAndReimport,
   seedCompetencyTaxonomy,
   type ExportedTag,
   type TagIds,
@@ -78,87 +72,6 @@ test.describe(
 
     const name = (variant: string): string =>
       `E2E ${getRunId()} competency-id ${variant} ${test.info().testId.slice(-6)}`;
-
-    /** The database id of the tag valued `value`; fails when the tag or its id is missing. */
-    function internalIdOf(tags: Record<string, TagIds>, value: string): number {
-      const id = tags[value]?.internalId;
-      if (typeof id !== 'number') {
-        throw new Error(`Tag "${value}" has no database id: ${JSON.stringify(tags[value])}`);
-      }
-      return id;
-    }
-
-    /**
-     * A section with one unit that the author builds in the worker's course; returns the
-     * unit's key.
-     */
-    async function authorUnit(
-      author: APIRequestContext,
-      config: AppConfig,
-      courseKey: string,
-    ): Promise<string> {
-      const section = await buildSection(author, config, courseKey, name('section'));
-      const unit = section.units[0]?.usageKey;
-      if (unit === undefined) throw new Error('The built section has no unit.');
-      return unit;
-    }
-
-    /** The values the unit carries from taxonomy `taxonomyId`, sorted, read by `reader`. */
-    async function appliedValues(
-      reader: APIRequestContext,
-      config: AppConfig,
-      unit: string,
-      taxonomyId: number,
-    ): Promise<string[]> {
-      const applied = await fetchObjectTags(reader, config, unit);
-      return (applied.find((t) => t.taxonomyId === taxonomyId)?.tags ?? [])
-        .map((t) => t.value)
-        .sort();
-    }
-
-    /** The plan, then the import, of `file` into a taxonomy, straight to the endpoints. */
-    async function reimportThroughApi(
-      request: APIRequestContext,
-      config: AppConfig,
-      taxonomyId: number,
-      file: ReturnType<typeof competencyImportFile>,
-    ): Promise<void> {
-      await previewTagsImport(request, config, taxonomyId, file);
-      await importTags(request, config, taxonomyId, file);
-    }
-
-    /**
-     * Seeds a taxonomy of `rows`, re-imports `file` into it through the endpoints and reads
-     * every tag's ids before and after, all in one admin call. A rejected plan or import
-     * throws.
-     */
-    function seedAndReimport(
-      api: CompetencyAdminApi,
-      config: AppConfig,
-      created: number[],
-      variant: string,
-      rows: Parameters<typeof seedCompetencyTaxonomy>[2]['rows'],
-      file: ReturnType<typeof competencyImportFile>,
-    ): Promise<{ before: Record<string, TagIds>; after: Record<string, TagIds> }> {
-      return api.asAdmin(async (admin) => {
-        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, {
-          name: name(variant),
-          rows,
-        });
-        created.push(taxonomy.id);
-        await reimportThroughApi(admin, config, taxonomy.id, file);
-        return { before, after: await readTagIds(admin, config, taxonomy.id) };
-      });
-    }
-
-    /** Best-effort teardown of the taxonomies an endpoint case seeded, in one admin call. */
-    function deleteAsAdmin(
-      api: CompetencyAdminApi,
-      config: AppConfig,
-      created: readonly number[],
-    ): Promise<void> {
-      return api.asAdmin((admin) => deleteTaxonomiesBestEffort(admin, config, created));
-    }
 
     /**
      * Renames Competency A to COMP-B through the re-import wizard in `format`, then exports
@@ -264,7 +177,12 @@ test.describe(
       const created: number[] = [];
       const applied: { objectId: string; taxonomyId: number }[] = [];
       try {
-        const unit = await authorUnit(page.request, config, contentCourse.courseKey);
+        const unit = await authorUnit(
+          page.request,
+          config,
+          contentCourse.courseKey,
+          name('section'),
+        );
         const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
           name: name('tagged-rename'),
           rows: COMPETENCY_SETS.oneToRename,
@@ -308,7 +226,12 @@ test.describe(
       const created: number[] = [];
       const applied: { objectId: string; taxonomyId: number }[] = [];
       try {
-        const unit = await authorUnit(page.request, config, contentCourse.courseKey);
+        const unit = await authorUnit(
+          page.request,
+          config,
+          contentCourse.courseKey,
+          name('section'),
+        );
         const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
           name: name('tagged-swap'),
           rows: COMPETENCY_SETS.pair,
@@ -422,19 +345,23 @@ test.describe(
     }) => {
       const created: number[] = [];
       try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi,
-          config,
-          created,
-          'idempotent',
-          COMPETENCY_SETS.pair,
-          competencyImportFile(renameCompetencyIds(COMPETENCY_SETS.pair, { 'COMP-B': {} }), {
-            format: 'json',
-          }),
+        const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+          seedAndReimport(
+            admin,
+            config,
+            created,
+            name('idempotent'),
+            COMPETENCY_SETS.pair,
+            competencyImportFile(renameCompetencyIds(COMPETENCY_SETS.pair, { 'COMP-B': {} }), {
+              format: 'json',
+            }),
+          ),
         );
         expect(after).toEqual(before);
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
@@ -444,17 +371,19 @@ test.describe(
     }) => {
       const created: number[] = [];
       try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi,
-          config,
-          created,
-          'new-row',
-          COMPETENCY_SETS.oneToRename,
-          competencyImportFile(
-            [...COMPETENCY_SETS.oneToRename, { id: 'COMP-Z', value: 'Competency Z' }],
-            {
-              format: 'csv',
-            },
+        const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+          seedAndReimport(
+            admin,
+            config,
+            created,
+            name('new-row'),
+            COMPETENCY_SETS.oneToRename,
+            competencyImportFile(
+              [...COMPETENCY_SETS.oneToRename, { id: 'COMP-Z', value: 'Competency Z' }],
+              {
+                format: 'csv',
+              },
+            ),
           ),
         );
         expect(Object.keys(after)).toHaveLength(5);
@@ -466,29 +395,35 @@ test.describe(
           expect(after[value]).toEqual(ids);
         }
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
     test('renames a Competency ID by letter case only', async ({ config, competencyAdminApi }) => {
       const created: number[] = [];
       try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi,
-          config,
-          created,
-          'case-only',
-          COMPETENCY_SETS.oneToRename,
-          competencyImportFile(
-            renameCompetencyIds(COMPETENCY_SETS.oneToRename, { 'COMP-A': { id: 'comp-a' } }),
-            { format: 'csv' },
+        const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+          seedAndReimport(
+            admin,
+            config,
+            created,
+            name('case-only'),
+            COMPETENCY_SETS.oneToRename,
+            competencyImportFile(
+              renameCompetencyIds(COMPETENCY_SETS.oneToRename, { 'COMP-A': { id: 'comp-a' } }),
+              { format: 'csv' },
+            ),
           ),
         );
         expect(Object.keys(after)).toHaveLength(4);
         expect(after['Competency A']?.externalId).toBe('comp-a');
         expect(internalIdOf(after, 'Competency A')).toBe(internalIdOf(before, 'Competency A'));
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
@@ -507,13 +442,15 @@ test.describe(
           ['xyz', rotation],
           ['zyx', [...rotation].reverse()],
         ] as const) {
-          const { before, after } = await seedAndReimport(
-            competencyAdminApi,
-            config,
-            created,
-            `rotation-${order}`,
-            COMPETENCY_SETS.rotation,
-            competencyImportFile(rows, { format: 'csv' }),
+          const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+            seedAndReimport(
+              admin,
+              config,
+              created,
+              name(`rotation-${order}`),
+              COMPETENCY_SETS.rotation,
+              competencyImportFile(rows, { format: 'csv' }),
+            ),
           );
           expect(Object.keys(after), `tags, order ${order}`).toHaveLength(3);
           expect(
@@ -529,7 +466,9 @@ test.describe(
           }
         }
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
@@ -549,7 +488,12 @@ test.describe(
         { 'COMP-A': { id: 'COMP-Z' } },
       );
       try {
-        const unit = await authorUnit(page.request, config, contentCourse.courseKey);
+        const unit = await authorUnit(
+          page.request,
+          config,
+          contentCourse.courseKey,
+          name('section'),
+        );
         for (const [position, rows] of [
           ['first', renamed],
           ['last', [...renamed].reverse()],
@@ -592,22 +536,26 @@ test.describe(
         }
       } finally {
         await clearObjectTagsBestEffort(page.request, config, applied);
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
     test('lets a child follow its renamed parent', async ({ config, competencyAdminApi }) => {
       const created: number[] = [];
       try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi,
-          config,
-          created,
-          'parent-renamed',
-          COMPETENCY_SETS.parentWithChild,
-          competencyImportFile(
-            renameCompetencyIds(COMPETENCY_SETS.parentWithChild, { 'COMP-P': { id: 'COMP-P2' } }),
-            { format: 'csv' },
+        const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+          seedAndReimport(
+            admin,
+            config,
+            created,
+            name('parent-renamed'),
+            COMPETENCY_SETS.parentWithChild,
+            competencyImportFile(
+              renameCompetencyIds(COMPETENCY_SETS.parentWithChild, { 'COMP-P': { id: 'COMP-P2' } }),
+              { format: 'csv' },
+            ),
           ),
         );
         expect(after['Parent P']?.externalId).toBe('COMP-P2');
@@ -616,25 +564,29 @@ test.describe(
         expect(after['Child C']?.parentValue).toBe('Parent P');
         expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
     test('renames a parent and its child together', async ({ config, competencyAdminApi }) => {
       const created: number[] = [];
       try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi,
-          config,
-          created,
-          'parent-and-child',
-          COMPETENCY_SETS.parentWithChild,
-          competencyImportFile(
-            renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
-              'COMP-P': { id: 'COMP-P2' },
-              'COMP-C1': { id: 'COMP-C2' },
-            }),
-            { format: 'json' },
+        const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+          seedAndReimport(
+            admin,
+            config,
+            created,
+            name('parent-and-child'),
+            COMPETENCY_SETS.parentWithChild,
+            competencyImportFile(
+              renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
+                'COMP-P': { id: 'COMP-P2' },
+                'COMP-C1': { id: 'COMP-C2' },
+              }),
+              { format: 'json' },
+            ),
           ),
         );
         expect(after['Parent P']?.externalId).toBe('COMP-P2');
@@ -643,7 +595,9 @@ test.describe(
         expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
         expect(after['Child C']?.parentValue).toBe('Parent P');
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
@@ -653,17 +607,19 @@ test.describe(
     }) => {
       const created: number[] = [];
       try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi,
-          config,
-          created,
-          'id-and-value',
-          COMPETENCY_SETS.parentWithChild,
-          competencyImportFile(
-            renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
-              'COMP-P': { id: 'COMP-P2', value: 'Parent P Renamed' },
-            }),
-            { format: 'csv' },
+        const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+          seedAndReimport(
+            admin,
+            config,
+            created,
+            name('id-and-value'),
+            COMPETENCY_SETS.parentWithChild,
+            competencyImportFile(
+              renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
+                'COMP-P': { id: 'COMP-P2', value: 'Parent P Renamed' },
+              }),
+              { format: 'csv' },
+            ),
           ),
         );
         expect(after['Parent P Renamed']?.externalId).toBe('COMP-P2');
@@ -672,7 +628,9 @@ test.describe(
         expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
         expect(after['Child C']?.parentValue).toBe('Parent P Renamed');
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
 
@@ -682,20 +640,22 @@ test.describe(
     }) => {
       const created: number[] = [];
       try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi,
-          config,
-          created,
-          'parents-swap',
-          COMPETENCY_SETS.twoParents,
-          competencyImportFile(
-            // The children's `parent_id` follows the new IDs: Child One under COMP-3, Child
-            // Three under COMP-1.
-            renameCompetencyIds(COMPETENCY_SETS.twoParents, {
-              'COMP-1': { id: 'COMP-3' },
-              'COMP-3': { id: 'COMP-1' },
-            }),
-            { format: 'csv' },
+        const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+          seedAndReimport(
+            admin,
+            config,
+            created,
+            name('parents-swap'),
+            COMPETENCY_SETS.twoParents,
+            competencyImportFile(
+              // The children's `parent_id` follows the new IDs: Child One under COMP-3, Child
+              // Three under COMP-1.
+              renameCompetencyIds(COMPETENCY_SETS.twoParents, {
+                'COMP-1': { id: 'COMP-3' },
+                'COMP-3': { id: 'COMP-1' },
+              }),
+              { format: 'csv' },
+            ),
           ),
         );
         expect(after['Parent One']?.externalId).toBe('COMP-3');
@@ -706,7 +666,9 @@ test.describe(
         expect(after['Child One']?.parentValue).toBe('Parent One');
         expect(after['Child Three']?.parentValue).toBe('Parent Three');
       } finally {
-        await deleteAsAdmin(competencyAdminApi, config, created);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
       }
     });
   },
