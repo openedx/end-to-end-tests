@@ -178,6 +178,31 @@ export const TAXONOMY_SELECTORS = {
    */
   competencyDisclosure: 'button[aria-expanded]',
 
+  /**
+   * The taxonomy page's "Create Tag" icon button (the text is its `aria-label`). It is the
+   * only button in the tag table's header row; the "Expand All" / "Collapse All" button
+   * sits outside the table. The table's class, `tag-list-table`, is one the app sets itself.
+   */
+  createTagButton: '.tag-list-table thead button',
+  /**
+   * The text field of the tag row being created or renamed (floating label "Type tag
+   * name"). The table body holds no other input, and starting a create or a rename closes
+   * the other draft, so this field belongs to whichever tag is being created or renamed.
+   */
+  tagDraftInput: '.tag-list-table tbody input',
+  /**
+   * A tag row's actions toggle (its `aria-label` is "More actions for tag <value>"), found
+   * by the id the app builds from the tag's database id (`_id`).
+   */
+  tagActionsToggle: (internalId: number): string => `#dropdown-toggle-for-tag-${internalId}`,
+  /**
+   * The items of a tag row's open actions menu, in DOM order: "Add subtag", "Rename",
+   * "Delete". The menu is the toggle's next sibling. The items have no id, test id or
+   * other attribute, so only their position tells them apart: "Rename" is the second.
+   */
+  tagMenuItems: (internalId: number): string =>
+    `#dropdown-toggle-for-tag-${internalId} ~ .dropdown-menu .dropdown-item`,
+
   /** Import wizard steps (each a `data-testid` on its Stack). */
   uploadStep: '[data-testid="upload-step"]',
   populateStep: '[data-testid="populate-step"]',
