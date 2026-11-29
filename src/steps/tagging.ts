@@ -4,10 +4,14 @@ import type { APIRequestContext, Download, TestInfo } from '@playwright/test';
 
 import { getRunId, type AppConfig } from '../config';
 import {
+  buildSection,
   deleteTaxonomy,
+  fetchObjectTags,
+  importTags,
   importTaxonomy,
   listTaxonomies,
   listTaxonomyTags,
+  previewTagsImport,
   setTaxonomyOrgs,
   taxonomiesNamed,
   type ImportableTaxonomyType,
@@ -654,4 +658,73 @@ export function parseExportedIds(text: string, format: 'csv' | 'json'): Exported
 /** Reads the text of a downloaded file (a taxonomy export or template). */
 export async function downloadText(download: Download): Promise<string> {
   return readFile(await download.path(), 'utf8');
+}
+
+/** The database id of the tag valued `value`; fails when the tag or its id is missing. */
+export function internalIdOf(tags: Record<string, TagIds>, value: string): number {
+  const id = tags[value]?.internalId;
+  if (typeof id !== 'number') {
+    throw new Error(`Tag "${value}" has no database id: ${JSON.stringify(tags[value])}`);
+  }
+  return id;
+}
+
+/**
+ * As `author`, builds a section named `sectionName` with one unit in the course `courseKey`
+ * and returns the unit's key.
+ */
+export async function authorUnit(
+  author: APIRequestContext,
+  config: AppConfig,
+  courseKey: string,
+  sectionName: string,
+): Promise<string> {
+  const section = await buildSection(author, config, courseKey, sectionName);
+  const unit = section.units[0]?.usageKey;
+  if (unit === undefined) throw new Error('The built section has no unit.');
+  return unit;
+}
+
+/** The values the unit carries from taxonomy `taxonomyId`, sorted, read by `reader`. */
+export async function appliedValues(
+  reader: APIRequestContext,
+  config: AppConfig,
+  unit: string,
+  taxonomyId: number,
+): Promise<string[]> {
+  const applied = await fetchObjectTags(reader, config, unit);
+  return (applied.find((t) => t.taxonomyId === taxonomyId)?.tags ?? []).map((t) => t.value).sort();
+}
+
+/** The plan, then the import, of `file` into a taxonomy, straight to the endpoints. */
+export async function reimportThroughApi(
+  request: APIRequestContext,
+  config: AppConfig,
+  taxonomyId: number,
+  file: ReturnType<typeof competencyImportFile>,
+): Promise<void> {
+  await previewTagsImport(request, config, taxonomyId, file);
+  await importTags(request, config, taxonomyId, file);
+}
+
+/**
+ * Seeds a taxonomy named `taxonomyName` of `rows`, re-imports `file` into it through the
+ * endpoints and reads every tag's ids before and after. The taxonomy's id is pushed to
+ * `created` for the caller's teardown. A rejected plan or import throws.
+ */
+export async function seedAndReimport(
+  admin: APIRequestContext,
+  config: AppConfig,
+  created: number[],
+  taxonomyName: string,
+  rows: Parameters<typeof seedCompetencyTaxonomy>[2]['rows'],
+  file: ReturnType<typeof competencyImportFile>,
+): Promise<{ before: Record<string, TagIds>; after: Record<string, TagIds> }> {
+  const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, {
+    name: taxonomyName,
+    rows,
+  });
+  created.push(taxonomy.id);
+  await reimportThroughApi(admin, config, taxonomy.id, file);
+  return { before, after: await readTagIds(admin, config, taxonomy.id) };
 }

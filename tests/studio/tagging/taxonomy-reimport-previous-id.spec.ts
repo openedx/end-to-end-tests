@@ -1,26 +1,20 @@
-import type { APIRequestContext } from '@playwright/test';
-
-import {
-  addTag,
-  buildSection,
-  fetchObjectTagCounts,
-  fetchObjectTags,
-  importTags,
-  previewTagsImport,
-  setObjectTags,
-  tagCountFor,
-} from '../../../src/api';
+import { addTag, fetchObjectTagCounts, setObjectTags, tagCountFor } from '../../../src/api';
 import { checkA11y } from '../../../src/a11y';
 import { TAXONOMY_SELECTORS, TIMEOUTS, getRunId, type AppConfig } from '../../../src/config';
 import { expect, test, type TaxonomyAdmin } from '../../../src/fixtures';
 import {
   COMPETENCY_SETS,
+  appliedValues,
+  authorUnit,
   competencyImportFile,
   deleteTaxonomiesBestEffort,
   downloadText,
+  internalIdOf,
   parseExportedIds,
   readTagIds,
+  reimportThroughApi,
   renameCompetencyIds,
+  seedAndReimport,
   seedCompetencyTaxonomy,
   type ExportedTag,
   type TagIds,
@@ -72,75 +66,6 @@ test.describe(
 
     const name = (variant: string): string =>
       `E2E ${getRunId()} competency-id ${variant} ${test.info().testId.slice(-6)}`;
-
-    /** The database id of the tag valued `value`; fails when the tag or its id is missing. */
-    function internalIdOf(tags: Record<string, TagIds>, value: string): number {
-      const id = tags[value]?.internalId;
-      if (typeof id !== 'number') {
-        throw new Error(`Tag "${value}" has no database id: ${JSON.stringify(tags[value])}`);
-      }
-      return id;
-    }
-
-    /**
-     * A section with one unit that the author builds in the worker's course; returns the
-     * unit's key.
-     */
-    async function authorUnit(
-      author: APIRequestContext,
-      config: AppConfig,
-      courseKey: string,
-    ): Promise<string> {
-      const section = await buildSection(author, config, courseKey, name('section'));
-      const unit = section.units[0]?.usageKey;
-      if (unit === undefined) throw new Error('The built section has no unit.');
-      return unit;
-    }
-
-    /** The values the unit carries from taxonomy `taxonomyId`, sorted, read by `reader`. */
-    async function appliedValues(
-      reader: APIRequestContext,
-      config: AppConfig,
-      unit: string,
-      taxonomyId: number,
-    ): Promise<string[]> {
-      const applied = await fetchObjectTags(reader, config, unit);
-      return (applied.find((t) => t.taxonomyId === taxonomyId)?.tags ?? [])
-        .map((t) => t.value)
-        .sort();
-    }
-
-    /** The plan, then the import, of `file` into a taxonomy, straight to the endpoints. */
-    async function reimportThroughApi(
-      request: APIRequestContext,
-      config: AppConfig,
-      taxonomyId: number,
-      file: ReturnType<typeof competencyImportFile>,
-    ): Promise<void> {
-      await previewTagsImport(request, config, taxonomyId, file);
-      await importTags(request, config, taxonomyId, file);
-    }
-
-    /**
-     * Seeds a taxonomy of `rows`, re-imports `file` into it through the endpoints and reads
-     * every tag's ids before and after. A rejected plan or import throws.
-     */
-    async function seedAndReimport(
-      admin: APIRequestContext,
-      config: AppConfig,
-      created: number[],
-      variant: string,
-      rows: Parameters<typeof seedCompetencyTaxonomy>[2]['rows'],
-      file: ReturnType<typeof competencyImportFile>,
-    ): Promise<{ before: Record<string, TagIds>; after: Record<string, TagIds> }> {
-      const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, {
-        name: name(variant),
-        rows,
-      });
-      created.push(taxonomy.id);
-      await reimportThroughApi(admin, config, taxonomy.id, file);
-      return { before, after: await readTagIds(admin, config, taxonomy.id) };
-    }
 
     /**
      * Renames Competency A to COMP-B through the re-import wizard in `format`, then exports
@@ -245,7 +170,12 @@ test.describe(
       const { detail, request } = competencyTaxonomyAdmin;
       const created: number[] = [];
       try {
-        const unit = await authorUnit(page.request, config, contentCourse.courseKey);
+        const unit = await authorUnit(
+          page.request,
+          config,
+          contentCourse.courseKey,
+          name('section'),
+        );
         const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
           name: name('tagged-rename'),
           rows: COMPETENCY_SETS.oneToRename,
@@ -286,7 +216,12 @@ test.describe(
       const { detail, request } = competencyTaxonomyAdmin;
       const created: number[] = [];
       try {
-        const unit = await authorUnit(page.request, config, contentCourse.courseKey);
+        const unit = await authorUnit(
+          page.request,
+          config,
+          contentCourse.courseKey,
+          name('section'),
+        );
         const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
           name: name('tagged-swap'),
           rows: COMPETENCY_SETS.pair,
@@ -402,7 +337,7 @@ test.describe(
           competencyAdminApi.request,
           config,
           created,
-          'idempotent',
+          name('idempotent'),
           COMPETENCY_SETS.pair,
           competencyImportFile(renameCompetencyIds(COMPETENCY_SETS.pair, { 'COMP-B': {} }), {
             format: 'json',
@@ -424,7 +359,7 @@ test.describe(
           competencyAdminApi.request,
           config,
           created,
-          'new-row',
+          name('new-row'),
           COMPETENCY_SETS.oneToRename,
           competencyImportFile(
             [...COMPETENCY_SETS.oneToRename, { id: 'COMP-Z', value: 'Competency Z' }],
@@ -453,7 +388,7 @@ test.describe(
           competencyAdminApi.request,
           config,
           created,
-          'case-only',
+          name('case-only'),
           COMPETENCY_SETS.oneToRename,
           competencyImportFile(
             renameCompetencyIds(COMPETENCY_SETS.oneToRename, { 'COMP-A': { id: 'comp-a' } }),
@@ -487,7 +422,7 @@ test.describe(
             competencyAdminApi.request,
             config,
             created,
-            `rotation-${order}`,
+            name(`rotation-${order}`),
             COMPETENCY_SETS.rotation,
             competencyImportFile(rows, { format: 'csv' }),
           );
@@ -524,7 +459,12 @@ test.describe(
         { 'COMP-A': { id: 'COMP-Z' } },
       );
       try {
-        const unit = await authorUnit(page.request, config, contentCourse.courseKey);
+        const unit = await authorUnit(
+          page.request,
+          config,
+          contentCourse.courseKey,
+          name('section'),
+        );
         for (const [position, rows] of [
           ['first', renamed],
           ['last', [...renamed].reverse()],
@@ -577,7 +517,7 @@ test.describe(
           competencyAdminApi.request,
           config,
           created,
-          'parent-renamed',
+          name('parent-renamed'),
           COMPETENCY_SETS.parentWithChild,
           competencyImportFile(
             renameCompetencyIds(COMPETENCY_SETS.parentWithChild, { 'COMP-P': { id: 'COMP-P2' } }),
@@ -601,7 +541,7 @@ test.describe(
           competencyAdminApi.request,
           config,
           created,
-          'parent-and-child',
+          name('parent-and-child'),
           COMPETENCY_SETS.parentWithChild,
           competencyImportFile(
             renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
@@ -631,7 +571,7 @@ test.describe(
           competencyAdminApi.request,
           config,
           created,
-          'id-and-value',
+          name('id-and-value'),
           COMPETENCY_SETS.parentWithChild,
           competencyImportFile(
             renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
@@ -659,7 +599,7 @@ test.describe(
           competencyAdminApi.request,
           config,
           created,
-          'parents-swap',
+          name('parents-swap'),
           COMPETENCY_SETS.twoParents,
           competencyImportFile(
             // The children's `parent_id` follows the new IDs: Child One under COMP-3, Child
