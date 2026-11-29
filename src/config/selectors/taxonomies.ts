@@ -198,7 +198,8 @@ export const TAXONOMY_SELECTORS = {
   /**
    * The items of a tag row's open actions menu, in DOM order: "Add subtag", "Rename",
    * "Delete". The menu is the toggle's next sibling. The items have no id, test id or
-   * other attribute, so only their position tells them apart: "Rename" is the second.
+   * other attribute, so only their position tells them apart: "Rename" is the second
+   * (TAG-008 in docs/findings.md asks for a structural marker).
    */
   tagMenuItems: (internalId: number): string =>
     `#dropdown-toggle-for-tag-${internalId} ~ .dropdown-menu .dropdown-item`,
@@ -210,10 +211,10 @@ export const TAXONOMY_SELECTORS = {
   confirmStep: '[data-testid="confirm-step"]',
   /**
    * One change line on the re-import wizard's Plan step. It stands in for the localized
-   * plan line ("Update the tag ..." and the like). An empty plan shows a "No changes" line
-   * in the same list, so a plain `li` cannot tell a change from that placeholder. Nothing
-   * else structural marks a change line, so the test id is the only anchor that counts
-   * zero changes correctly.
+   * plan line ("Update the tag ..." and the like). A structural `[data-testid="plan-step"] li`
+   * count equals the number of changes only while the plan has changes: an empty plan
+   * renders its "No changes" placeholder as an `li` in the same list, so that count reads
+   * one where a test asserts zero. The test id counts both cases the same way.
    */
   planAction: '[data-testid="plan-action"]',
   /** The dropzone; Paragon renders an `<input type="file">` within it. */

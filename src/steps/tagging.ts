@@ -4,7 +4,6 @@ import type { APIRequestContext, Download, TestInfo } from '@playwright/test';
 
 import { getRunId, type AppConfig } from '../config';
 import {
-  buildSection,
   deleteTaxonomy,
   fetchObjectTags,
   importTags,
@@ -361,6 +360,14 @@ export async function deleteTaxonomiesNamed(
 }
 
 /**
+ * A name unique to this run, test and retry, for a taxonomy or a tag value a test creates:
+ * `E2E <run id> <label> <test id slice>R<retry>`. Two names in one test differ by `label`.
+ */
+export function runUniqueName(testInfo: TestInfo, label: string): string {
+  return `E2E ${getRunId()} ${label} ${testInfo.testId.slice(-6)}R${testInfo.retry}`;
+}
+
+/**
  * Imports a run-unique taxonomy of `type` (the eight-tag file, no org assignment)
  * and records its id in `created` for the caller's teardown. The name carries the
  * run id, `label`, a slice of the test id and the retry number, so parallel tests
@@ -564,12 +571,15 @@ export async function readTagIds(
 
 /**
  * Imports a Competency taxonomy of `rows` (JSON) named `name`, assigns it to `org` when
- * given, and returns it with the IDs of its tags as {@link readTagIds} reads them. Admin
- * only: call it on an admin request context. The caller deletes the taxonomy.
+ * given, and returns it with the IDs of its tags as {@link readTagIds} reads them. The
+ * taxonomy's id is pushed to `created` as soon as the import returns, so the caller's
+ * teardown deletes it even when a later step throws. Admin only: call it on an admin
+ * request context.
  */
 export async function seedCompetencyTaxonomy(
   request: APIRequestContext,
   config: AppConfig,
+  created: number[],
   options: {
     readonly name: string;
     readonly rows: readonly CompetencyRow[];
@@ -582,6 +592,7 @@ export async function seedCompetencyTaxonomy(
     file: competencyImportFile(options.rows, { format: 'json' }),
     taxonomyType: 'competency',
   });
+  created.push(taxonomy.id);
   if (options.org !== undefined) {
     await setTaxonomyOrgs(request, config, taxonomy.id, [options.org]);
   }
@@ -617,7 +628,18 @@ export function parseExportedIds(text: string, format: 'csv' | 'json'): Exported
     if (!Array.isArray(parsed?.tags)) {
       throw new Error('The exported JSON has no "tags" array.');
     }
-    return (parsed.tags as RawExportedTag[]).map((entry) => {
+    return (parsed.tags as unknown[]).map((raw) => {
+      if (raw === null || typeof raw !== 'object') {
+        throw new Error(
+          `The exported JSON has a tag that is not an object: ${JSON.stringify(raw)}`,
+        );
+      }
+      const entry = raw as RawExportedTag;
+      if (typeof entry.value !== 'string') {
+        throw new Error(
+          `The exported JSON has a tag whose value is not a string: ${JSON.stringify(entry)}`,
+        );
+      }
       if (typeof entry.id !== 'string') {
         throw new Error(
           `The exported JSON has a tag whose id is not a string: ${JSON.stringify(entry)}`,
@@ -625,7 +647,7 @@ export function parseExportedIds(text: string, format: 'csv' | 'json'): Exported
       }
       return {
         id: entry.id,
-        value: entry.value ?? '',
+        value: entry.value,
         parentId: entry.parent_id === undefined || entry.parent_id === '' ? null : entry.parent_id,
         keys: Object.keys(entry),
       };
@@ -642,6 +664,11 @@ export function parseExportedIds(text: string, format: 'csv' | 'json'): Exported
     throw new Error('The exported CSV is empty: it has no header row.');
   }
   const header = headerLine.split(',');
+  for (const required of ['id', 'value', 'parent_id']) {
+    if (!header.includes(required)) {
+      throw new Error(`The exported CSV has no "${required}" column: ${headerLine}`);
+    }
+  }
   const column = (cells: readonly string[], name: string): string =>
     cells[header.indexOf(name)] ?? '';
   return lines.map((line) => {
@@ -669,22 +696,6 @@ export function internalIdOf(tags: Record<string, TagIds>, value: string): numbe
   return id;
 }
 
-/**
- * As `author`, builds a section named `sectionName` with one unit in the course `courseKey`
- * and returns the unit's key.
- */
-export async function authorUnit(
-  author: APIRequestContext,
-  config: AppConfig,
-  courseKey: string,
-  sectionName: string,
-): Promise<string> {
-  const section = await buildSection(author, config, courseKey, sectionName);
-  const unit = section.units[0]?.usageKey;
-  if (unit === undefined) throw new Error('The built section has no unit.');
-  return unit;
-}
-
 /** The values the unit carries from taxonomy `taxonomyId`, sorted, read by `reader`. */
 export async function appliedValues(
   reader: APIRequestContext,
@@ -701,7 +712,7 @@ export async function reimportThroughApi(
   request: APIRequestContext,
   config: AppConfig,
   taxonomyId: number,
-  file: ReturnType<typeof competencyImportFile>,
+  file: TagsImportFile,
 ): Promise<void> {
   await previewTagsImport(request, config, taxonomyId, file);
   await importTags(request, config, taxonomyId, file);
@@ -717,14 +728,13 @@ export async function seedAndReimport(
   config: AppConfig,
   created: number[],
   taxonomyName: string,
-  rows: Parameters<typeof seedCompetencyTaxonomy>[2]['rows'],
-  file: ReturnType<typeof competencyImportFile>,
+  rows: readonly CompetencyRow[],
+  file: TagsImportFile,
 ): Promise<{ before: Record<string, TagIds>; after: Record<string, TagIds> }> {
-  const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, {
+  const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, created, {
     name: taxonomyName,
     rows,
   });
-  created.push(taxonomy.id);
   await reimportThroughApi(admin, config, taxonomy.id, file);
   return { before, after: await readTagIds(admin, config, taxonomy.id) };
 }

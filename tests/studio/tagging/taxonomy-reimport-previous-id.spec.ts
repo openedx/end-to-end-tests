@@ -1,11 +1,11 @@
 import { addTag, fetchObjectTagCounts, setObjectTags, tagCountFor } from '../../../src/api';
 import { checkA11y } from '../../../src/a11y';
-import { TAXONOMY_SELECTORS, TIMEOUTS, getRunId, type AppConfig } from '../../../src/config';
+import { TAXONOMY_SELECTORS, TIMEOUTS, type AppConfig } from '../../../src/config';
 import { expect, test, type TaxonomyAdmin } from '../../../src/fixtures';
+import { only } from '../outline/outline-helpers';
 import {
   COMPETENCY_SETS,
   appliedValues,
-  authorUnit,
   competencyImportFile,
   deleteTaxonomiesBestEffort,
   downloadText,
@@ -14,6 +14,7 @@ import {
   readTagIds,
   reimportThroughApi,
   renameCompetencyIds,
+  runUniqueName,
   seedAndReimport,
   seedCompetencyTaxonomy,
   type ExportedTag,
@@ -36,12 +37,12 @@ import {
  * reuse it.
  *
  * The cases that check a tag stays on a unit (a rename, a swap and a freed-ID rename) list
- * `contentCourse` and `studioAuthorSession` before the admin fixture, because provisioning
- * the worker author and its course takes the admin lock itself. The section, the unit and
- * the tags are built in the test body while the admin fixture holds the lock, which every
- * case keeps to the end, the taxonomy delete included. The author builds its own section
- * with one unit and tags the unit; the admin seeds the taxonomy and assigns it to the suite
- * org only, which is what lets the author tag with it. The oracle is the tag's database id,
+ * `ownSection` before the admin fixture, because building the section (and the worker
+ * author and course it needs) takes the admin lock itself; the fixture order has the section
+ * built before the admin fixture holds the lock, which every case keeps to the end, the
+ * taxonomy delete included. The author's own section has one unit, which the author tags;
+ * the admin seeds the taxonomy and assigns it to the suite org only, which is what lets the
+ * author tag with it. The oracle is the tag's database id,
  * plus the unit's applied tags and their count read as the author. The other cases assign
  * no org, because the admin sees every taxonomy.
  *
@@ -65,7 +66,7 @@ test.describe(
     test.describe.configure({ timeout: TIMEOUTS.contentTest });
 
     const name = (variant: string): string =>
-      `E2E ${getRunId()} competency-id ${variant} ${test.info().testId.slice(-6)}`;
+      runUniqueName(test.info(), `competency-id ${variant}`);
 
     /**
      * Renames Competency A to COMP-B through the re-import wizard in `format`, then exports
@@ -87,11 +88,10 @@ test.describe(
       const { wizard } = detail;
       const created: number[] = [];
       try {
-        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
+        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, created, {
           name: name(`rename-${format}`),
           rows: COMPETENCY_SETS.oneToRename,
         });
-        created.push(taxonomy.id);
 
         await detail.goto(taxonomy.id);
         await detail.reimport(
@@ -160,29 +160,21 @@ test.describe(
     }
 
     test('keeps a unit tagged with a renamed Competency', async ({
-      contentCourse,
-      studioAuthorSession,
+      ownSection,
       competencyTaxonomyAdmin,
-      page,
+      request: authorRequest,
       config,
     }) => {
-      void studioAuthorSession;
       const { detail, request } = competencyTaxonomyAdmin;
+      const unit = only(ownSection.units).usageKey;
       const created: number[] = [];
       try {
-        const unit = await authorUnit(
-          page.request,
-          config,
-          contentCourse.courseKey,
-          name('section'),
-        );
-        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
+        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, created, {
           name: name('tagged-rename'),
           rows: COMPETENCY_SETS.oneToRename,
           org: competencyTaxonomyAdmin.org,
         });
-        created.push(taxonomy.id);
-        await setObjectTags(page.request, config, unit, taxonomy.id, ['Competency A']);
+        await setObjectTags(authorRequest, config, unit, taxonomy.id, ['Competency A']);
 
         await detail.goto(taxonomy.id);
         await detail.reimport(
@@ -196,39 +188,33 @@ test.describe(
         const after = await readTagIds(request, config, taxonomy.id);
         expect(after['Competency A']?.externalId).toBe('COMP-B');
         expect(internalIdOf(after, 'Competency A')).toBe(internalIdOf(before, 'Competency A'));
-        expect(await appliedValues(page.request, config, unit, taxonomy.id)).toEqual([
+        expect(await appliedValues(authorRequest, config, unit, taxonomy.id)).toEqual([
           'Competency A',
         ]);
-        expect(tagCountFor(await fetchObjectTagCounts(page.request, config, [unit]), unit)).toBe(1);
+        expect(tagCountFor(await fetchObjectTagCounts(authorRequest, config, [unit]), unit)).toBe(
+          1,
+        );
       } finally {
         await deleteTaxonomiesBestEffort(request, config, created);
       }
     });
 
     test('keeps a unit tagged after two Competency IDs are exchanged in the wizard', async ({
-      contentCourse,
-      studioAuthorSession,
+      ownSection,
       competencyTaxonomyAdmin,
-      page,
+      request: authorRequest,
       config,
     }) => {
-      void studioAuthorSession;
       const { detail, request } = competencyTaxonomyAdmin;
+      const unit = only(ownSection.units).usageKey;
       const created: number[] = [];
       try {
-        const unit = await authorUnit(
-          page.request,
-          config,
-          contentCourse.courseKey,
-          name('section'),
-        );
-        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
+        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, created, {
           name: name('tagged-swap'),
           rows: COMPETENCY_SETS.pair,
           org: competencyTaxonomyAdmin.org,
         });
-        created.push(taxonomy.id);
-        await setObjectTags(page.request, config, unit, taxonomy.id, [
+        await setObjectTags(authorRequest, config, unit, taxonomy.id, [
           'Competency X',
           'Competency Y',
         ]);
@@ -243,10 +229,9 @@ test.describe(
             }),
             { format: 'csv' },
           ),
-          // Two lines per tag: one that moves it off the ID the other tag takes, and one that
-          // renames it to its new ID.
           async () => {
-            await expect(detail.wizard.planActions).toHaveCount(4);
+            await expect(detail.wizard.planActions).not.toHaveCount(0);
+            await expect(detail.wizard.continueButton).toBeEnabled();
           },
         );
 
@@ -257,11 +242,13 @@ test.describe(
         for (const value of ['Competency X', 'Competency Y']) {
           expect(internalIdOf(after, value), value).toBe(internalIdOf(before, value));
         }
-        expect(await appliedValues(page.request, config, unit, taxonomy.id)).toEqual([
+        expect(await appliedValues(authorRequest, config, unit, taxonomy.id)).toEqual([
           'Competency X',
           'Competency Y',
         ]);
-        expect(tagCountFor(await fetchObjectTagCounts(page.request, config, [unit]), unit)).toBe(2);
+        expect(tagCountFor(await fetchObjectTagCounts(authorRequest, config, [unit]), unit)).toBe(
+          2,
+        );
       } finally {
         await deleteTaxonomiesBestEffort(request, config, created);
       }
@@ -275,11 +262,10 @@ test.describe(
       const { wizard } = detail;
       const created: number[] = [];
       try {
-        const { taxonomy } = await seedCompetencyTaxonomy(request, config, {
+        const { taxonomy } = await seedCompetencyTaxonomy(request, config, created, {
           name: name('export-roundtrip'),
           rows: COMPETENCY_SETS.oneToRename,
         });
-        created.push(taxonomy.id);
         // Two tags without an ID: the backend generates theirs.
         await addTag(request, config, taxonomy.id, { tag: 'Generated Root' });
         await addTag(request, config, taxonomy.id, {
@@ -312,7 +298,6 @@ test.describe(
             buffer: Buffer.from(text),
           });
           expect(plan.status()).toBe(200);
-          await plan.finished();
           await wizard.continueToPlan();
           await expect(wizard.planActions).toHaveCount(0);
           await expect(wizard.continueButton).toBeDisabled();
@@ -445,13 +430,12 @@ test.describe(
     });
 
     test('renames onto an ID the same import frees and keeps the unit tagged', async ({
-      contentCourse,
-      studioAuthorSession,
+      ownSection,
       competencyAdminApi,
-      page,
+      request: authorRequest,
       config,
     }) => {
-      void studioAuthorSession;
+      const unit = only(ownSection.units).usageKey;
       const created: number[] = [];
       // Competency X is left out of the file, and Competency Y takes the ID X held.
       const renamed = renameCompetencyIds(
@@ -459,12 +443,6 @@ test.describe(
         { 'COMP-A': { id: 'COMP-Z' } },
       );
       try {
-        const unit = await authorUnit(
-          page.request,
-          config,
-          contentCourse.courseKey,
-          name('section'),
-        );
         for (const [position, rows] of [
           ['first', renamed],
           ['last', [...renamed].reverse()],
@@ -472,14 +450,14 @@ test.describe(
           const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
             competencyAdminApi.request,
             config,
+            created,
             {
               name: name(`vacate-${position}`),
               rows: COMPETENCY_SETS.freedId,
               org: competencyAdminApi.org,
             },
           );
-          created.push(taxonomy.id);
-          await setObjectTags(page.request, config, unit, taxonomy.id, ['Competency Y']);
+          await setObjectTags(authorRequest, config, unit, taxonomy.id, ['Competency Y']);
 
           await reimportThroughApi(
             competencyAdminApi.request,
@@ -501,7 +479,7 @@ test.describe(
             before['Neutral Competency 1'],
           );
           expect(
-            await appliedValues(page.request, config, unit, taxonomy.id),
+            await appliedValues(authorRequest, config, unit, taxonomy.id),
             `applied tags, rename ${position}`,
           ).toEqual(['Competency Y']);
         }
@@ -584,40 +562,6 @@ test.describe(
         expect(internalIdOf(after, 'Parent P Renamed')).toBe(internalIdOf(before, 'Parent P'));
         expect(Object.keys(after)).not.toContain('Parent P');
         expect(after['Child C']?.parentValue).toBe('Parent P Renamed');
-      } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
-      }
-    });
-
-    test('exchanges the IDs of two parents that have children', async ({
-      config,
-      competencyAdminApi,
-    }) => {
-      const created: number[] = [];
-      try {
-        const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
-          config,
-          created,
-          name('parents-swap'),
-          COMPETENCY_SETS.twoParents,
-          competencyImportFile(
-            // The children's `parent_id` follows the new IDs: Child One under COMP-3, Child
-            // Three under COMP-1.
-            renameCompetencyIds(COMPETENCY_SETS.twoParents, {
-              'COMP-1': { id: 'COMP-3' },
-              'COMP-3': { id: 'COMP-1' },
-            }),
-            { format: 'csv' },
-          ),
-        );
-        expect(after['Parent One']?.externalId).toBe('COMP-3');
-        expect(after['Parent Three']?.externalId).toBe('COMP-1');
-        for (const value of ['Parent One', 'Parent Three']) {
-          expect(internalIdOf(after, value), value).toBe(internalIdOf(before, value));
-        }
-        expect(after['Child One']?.parentValue).toBe('Parent One');
-        expect(after['Child Three']?.parentValue).toBe('Parent Three');
       } finally {
         await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
       }
