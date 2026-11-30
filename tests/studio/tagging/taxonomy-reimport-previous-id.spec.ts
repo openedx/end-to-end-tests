@@ -1,0 +1,570 @@
+import { addTag, fetchObjectTagCounts, setObjectTags, tagCountFor } from '../../../src/api';
+import { checkA11y } from '../../../src/a11y';
+import { TAXONOMY_SELECTORS, TIMEOUTS, type AppConfig } from '../../../src/config';
+import { expect, test, type TaxonomyAdmin } from '../../../src/fixtures';
+import { only } from '../outline/outline-helpers';
+import {
+  COMPETENCY_SETS,
+  appliedValues,
+  competencyImportFile,
+  deleteTaxonomiesBestEffort,
+  downloadText,
+  internalIdOf,
+  parseExportedIds,
+  readTagIds,
+  reimportThroughApi,
+  renameCompetencyIds,
+  runUniqueName,
+  seedAndReimport,
+  seedCompetencyTaxonomy,
+  type ExportedTag,
+  type TagIds,
+} from '../../../src/steps';
+
+/**
+ * Re-importing a Competency taxonomy with `previous_id` renames a tag's Competency ID in
+ * place (openedx-core #673, https://github.com/openedx/openedx-core/issues/673, PR #804),
+ * and every tag has an external ID, generated when none is given (#758,
+ * https://github.com/openedx/openedx-core/issues/758, PR #825). No BTR case maps to these.
+ *
+ * "Renamed in place" is the tag's database id (`_id`) staying the same: each case reads
+ * every tag's id before the import and compares after it. The cases that exercise the
+ * wizard (the plan it draws, the export it feeds) use {@link competencyTaxonomyAdmin}
+ * and seed on its own session; the cases that only vary the file send it straight to the
+ * import endpoints under {@link competencyAdminApi}, because the wizard sends the same
+ * file and adds nothing the file's variants could change. Every case seeds its own taxonomy
+ * and deletes it in `finally`: an import changes the taxonomy, so a second case could not
+ * reuse it.
+ *
+ * The cases that check a tag stays on a unit (a rename, a swap and a freed-ID rename) list
+ * `ownSection` before the admin fixture, because building the section (and the worker
+ * author and course it needs) takes the admin lock itself; the fixture order has the section
+ * built before the admin fixture holds the lock, which every case keeps to the end, the
+ * taxonomy delete included. The author's own section has one unit, which the author tags;
+ * the admin seeds the taxonomy and assigns it to the suite org only, which is what lets the
+ * author tag with it. The oracle is the tag's database id,
+ * plus the unit's applied tags and their count read as the author. The other cases assign
+ * no org, because the admin sees every taxonomy.
+ *
+ * Every wizard run starts from a fresh page load, because choosing the same file again
+ * in one page session leaves Continue doing nothing
+ * (https://github.com/openedx/openedx-core/issues/827, TAG-005 in docs/findings.md).
+ *
+ * Accessibility: the wizard's Plan step is scanned here, inside the dialog only: no other
+ * spec scans the re-import Plan step, and the detail page's breadcrumb debt (TAG-004) sits
+ * behind the dialog and out of the scan.
+ *
+ * Gated on `competencies`, which only `main` declares.
+ */
+test.describe(
+  'Re-import with previous_id',
+  { tag: ['@regression', '@studio', '@author', '@mfe-authoring', '@taxonomies', '@competencies'] },
+  () => {
+    // The admin fixtures hold the cross-worker admin lock for the whole test, so a test can
+    // wait for it; the UI cases walk the wizard and delete in teardown, which can be slow
+    // (TAG-007 in docs/findings.md).
+    test.describe.configure({ timeout: TIMEOUTS.contentTest });
+
+    const name = (variant: string): string =>
+      runUniqueName(test.info(), `competency-id ${variant}`);
+
+    /**
+     * Renames Competency A to COMP-B through the re-import wizard in `format`, then exports
+     * the taxonomy in the same format. The Plan step's single change and the optional
+     * accessibility scan (`scan`) happen on that step, where they can be seen; the outcome
+     * comes back for the test to assert. A rejected plan or import throws.
+     */
+    async function renameThroughWizard(
+      admin: TaxonomyAdmin,
+      config: AppConfig,
+      format: 'csv' | 'json',
+      scan: boolean,
+    ): Promise<{
+      before: Record<string, TagIds>;
+      after: Record<string, TagIds>;
+      exported: ExportedTag[];
+    }> {
+      const { detail, request, page } = admin;
+      const { wizard } = detail;
+      const created: number[] = [];
+      try {
+        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, created, {
+          name: name(`rename-${format}`),
+          rows: COMPETENCY_SETS.oneToRename,
+        });
+
+        await detail.goto(taxonomy.id);
+        await detail.reimport(
+          taxonomy.id,
+          competencyImportFile(
+            renameCompetencyIds(COMPETENCY_SETS.oneToRename, { 'COMP-A': { id: 'COMP-B' } }),
+            { format },
+          ),
+          async () => {
+            // One change; the three untouched tags are "no changes" lines the wizard drops.
+            await expect(wizard.planActions).toHaveCount(1);
+            if (scan) {
+              await checkA11y(page, {
+                label: 'studio-taxonomy-reimport-plan',
+                include: TAXONOMY_SELECTORS.dialog,
+              });
+            }
+          },
+        );
+
+        const after = await readTagIds(request, config, taxonomy.id);
+        await expect(wizard.dialog).toHaveCount(0);
+        await detail.goto(taxonomy.id);
+        const exported = parseExportedIds(
+          await downloadText(await detail.export(taxonomy.id, format)),
+          format,
+        );
+        return { before, after, exported };
+      } finally {
+        await deleteTaxonomiesBestEffort(request, config, created);
+      }
+    }
+
+    // The CSV run scans the Plan step; the JSON run does the same without a second scan.
+    for (const { format, scan } of [
+      { format: 'csv', scan: true },
+      { format: 'json', scan: false },
+    ] as const) {
+      test(`renames a Competency ID through the wizard and exports it as ${format.toUpperCase()}`, async ({
+        config,
+        competencyTaxonomyAdmin,
+      }) => {
+        const { before, after, exported } = await renameThroughWizard(
+          competencyTaxonomyAdmin,
+          config,
+          format,
+          scan,
+        );
+        expect(Object.keys(after), 'tags after the import').toHaveLength(4);
+        expect(after['Competency A']?.externalId, 'renamed Competency ID').toBe('COMP-B');
+        expect(internalIdOf(after, 'Competency A'), 'renamed in place').toBe(
+          internalIdOf(before, 'Competency A'),
+        );
+        expect(Object.values(after).map((t) => t.externalId)).not.toContain('COMP-A');
+        expect(exported.find((t) => t.value === 'Competency A')).toMatchObject({
+          id: 'COMP-B',
+          parentId: null,
+        });
+        expect(exported.map((t) => t.id)).not.toContain('COMP-A');
+        // The backend writes `parent_id` only on tags that have a parent, so a root entry has
+        // just `id` and `value`. A key outside these three, `previous_id` included, fails.
+        for (const tag of exported) {
+          expect(tag.keys.filter((key) => !['id', 'value', 'parent_id'].includes(key))).toEqual([]);
+        }
+      });
+    }
+
+    test('keeps a unit tagged with a renamed Competency', async ({
+      ownSection,
+      competencyTaxonomyAdmin,
+      request: authorRequest,
+      config,
+    }) => {
+      const { detail, request } = competencyTaxonomyAdmin;
+      const unit = only(ownSection.units).usageKey;
+      const created: number[] = [];
+      try {
+        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, created, {
+          name: name('tagged-rename'),
+          rows: COMPETENCY_SETS.oneToRename,
+          org: competencyTaxonomyAdmin.org,
+        });
+        await setObjectTags(authorRequest, config, unit, taxonomy.id, ['Competency A']);
+
+        await detail.goto(taxonomy.id);
+        await detail.reimport(
+          taxonomy.id,
+          competencyImportFile(
+            renameCompetencyIds(COMPETENCY_SETS.oneToRename, { 'COMP-A': { id: 'COMP-B' } }),
+            { format: 'csv' },
+          ),
+        );
+
+        const after = await readTagIds(request, config, taxonomy.id);
+        expect(after['Competency A']?.externalId).toBe('COMP-B');
+        expect(internalIdOf(after, 'Competency A')).toBe(internalIdOf(before, 'Competency A'));
+        expect(await appliedValues(authorRequest, config, unit, taxonomy.id)).toEqual([
+          'Competency A',
+        ]);
+        expect(tagCountFor(await fetchObjectTagCounts(authorRequest, config, [unit]), unit)).toBe(
+          1,
+        );
+      } finally {
+        await deleteTaxonomiesBestEffort(request, config, created);
+      }
+    });
+
+    test('keeps a unit tagged after two Competency IDs are exchanged in the wizard', async ({
+      ownSection,
+      competencyTaxonomyAdmin,
+      request: authorRequest,
+      config,
+    }) => {
+      const { detail, request } = competencyTaxonomyAdmin;
+      const unit = only(ownSection.units).usageKey;
+      const created: number[] = [];
+      try {
+        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, created, {
+          name: name('tagged-swap'),
+          rows: COMPETENCY_SETS.pair,
+          org: competencyTaxonomyAdmin.org,
+        });
+        await setObjectTags(authorRequest, config, unit, taxonomy.id, [
+          'Competency X',
+          'Competency Y',
+        ]);
+
+        await detail.goto(taxonomy.id);
+        await detail.reimport(
+          taxonomy.id,
+          competencyImportFile(
+            renameCompetencyIds(COMPETENCY_SETS.pair, {
+              'COMP-A': { id: 'COMP-B' },
+              'COMP-B': { id: 'COMP-A' },
+            }),
+            { format: 'csv' },
+          ),
+          async () => {
+            await expect(detail.wizard.planActions).not.toHaveCount(0);
+            await expect(detail.wizard.continueButton).toBeEnabled();
+          },
+        );
+
+        const after = await readTagIds(request, config, taxonomy.id);
+        expect(Object.keys(after)).toHaveLength(2);
+        expect(after['Competency X']?.externalId).toBe('COMP-B');
+        expect(after['Competency Y']?.externalId).toBe('COMP-A');
+        for (const value of ['Competency X', 'Competency Y']) {
+          expect(internalIdOf(after, value), value).toBe(internalIdOf(before, value));
+        }
+        expect(await appliedValues(authorRequest, config, unit, taxonomy.id)).toEqual([
+          'Competency X',
+          'Competency Y',
+        ]);
+        expect(tagCountFor(await fetchObjectTagCounts(authorRequest, config, [unit]), unit)).toBe(
+          2,
+        );
+      } finally {
+        await deleteTaxonomiesBestEffort(request, config, created);
+      }
+    });
+
+    test('reports nothing to change when an export is imported back', async ({
+      config,
+      competencyTaxonomyAdmin,
+    }) => {
+      const { detail, request } = competencyTaxonomyAdmin;
+      const { wizard } = detail;
+      const created: number[] = [];
+      try {
+        const { taxonomy } = await seedCompetencyTaxonomy(request, config, created, {
+          name: name('export-roundtrip'),
+          rows: COMPETENCY_SETS.oneToRename,
+        });
+        // Two tags without an ID: the backend generates theirs.
+        await addTag(request, config, taxonomy.id, { tag: 'Generated Root' });
+        await addTag(request, config, taxonomy.id, {
+          tag: 'Generated Child',
+          parentTagValue: 'Generated Root',
+        });
+        const before = await readTagIds(request, config, taxonomy.id);
+        expect(Object.keys(before)).toHaveLength(6);
+        // The export falls back to the database id for a tag without a Competency ID, so the
+        // generated IDs are checked here, on the API, where a missing one is visible.
+        for (const value of ['Generated Root', 'Generated Child']) {
+          const externalId = before[value]?.externalId;
+          expect(typeof externalId === 'string' && externalId !== '', value).toBe(true);
+        }
+
+        for (const format of ['csv', 'json'] as const) {
+          await detail.goto(taxonomy.id);
+          const text = await downloadText(await detail.export(taxonomy.id, format));
+          const exported = parseExportedIds(text, format);
+          expect(exported, `${format} export`).toHaveLength(6);
+          for (const tag of exported) {
+            expect(tag.id, `${format} export, ${tag.value}`).not.toBe('');
+            expect(tag.keys, `${format} export, ${tag.value}`).not.toContain('previous_id');
+          }
+
+          await detail.openReimport();
+          const plan = await wizard.chooseFileForPlan(taxonomy.id, {
+            name: `e2e-exported.${format}`,
+            mimeType: format === 'csv' ? 'text/csv' : 'application/json',
+            buffer: Buffer.from(text),
+          });
+          expect(plan.status()).toBe(200);
+          await wizard.continueToPlan();
+          await expect(wizard.planActions).toHaveCount(0);
+          await expect(wizard.continueButton).toBeDisabled();
+          await wizard.cancel();
+
+          expect(await readTagIds(request, config, taxonomy.id), `${format} round trip`).toEqual(
+            before,
+          );
+        }
+      } finally {
+        await deleteTaxonomiesBestEffort(request, config, created);
+      }
+    });
+
+    test('leaves a tag alone when previous_id equals its id', async ({
+      config,
+      competencyAdminApi,
+    }) => {
+      const created: number[] = [];
+      try {
+        const { before, after } = await seedAndReimport(
+          competencyAdminApi.request,
+          config,
+          created,
+          name('idempotent'),
+          COMPETENCY_SETS.pair,
+          competencyImportFile(renameCompetencyIds(COMPETENCY_SETS.pair, { 'COMP-B': {} }), {
+            format: 'json',
+          }),
+        );
+        expect(after).toEqual(before);
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+
+    test('creates a tag for a new row without previous_id', async ({
+      config,
+      competencyAdminApi,
+    }) => {
+      const created: number[] = [];
+      try {
+        const { before, after } = await seedAndReimport(
+          competencyAdminApi.request,
+          config,
+          created,
+          name('new-row'),
+          COMPETENCY_SETS.oneToRename,
+          competencyImportFile(
+            [...COMPETENCY_SETS.oneToRename, { id: 'COMP-Z', value: 'Competency Z' }],
+            {
+              format: 'csv',
+            },
+          ),
+        );
+        expect(Object.keys(after)).toHaveLength(5);
+        expect(after['Competency Z']?.externalId).toBe('COMP-Z');
+        expect(Object.values(before).map((t) => t.internalId)).not.toContain(
+          internalIdOf(after, 'Competency Z'),
+        );
+        for (const [value, ids] of Object.entries(before)) {
+          expect(after[value]).toEqual(ids);
+        }
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+
+    test('renames a Competency ID by letter case only', async ({ config, competencyAdminApi }) => {
+      const created: number[] = [];
+      try {
+        const { before, after } = await seedAndReimport(
+          competencyAdminApi.request,
+          config,
+          created,
+          name('case-only'),
+          COMPETENCY_SETS.oneToRename,
+          competencyImportFile(
+            renameCompetencyIds(COMPETENCY_SETS.oneToRename, { 'COMP-A': { id: 'comp-a' } }),
+            { format: 'csv' },
+          ),
+        );
+        expect(Object.keys(after)).toHaveLength(4);
+        expect(after['Competency A']?.externalId).toBe('comp-a');
+        expect(internalIdOf(after, 'Competency A')).toBe(internalIdOf(before, 'Competency A'));
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+
+    test('rotates three Competency IDs whatever the row order', async ({
+      config,
+      competencyAdminApi,
+    }) => {
+      const created: number[] = [];
+      const rotation = renameCompetencyIds(COMPETENCY_SETS.rotation, {
+        'COMP-A': { id: 'COMP-B' },
+        'COMP-B': { id: 'COMP-C' },
+        'COMP-C': { id: 'COMP-A' },
+      });
+      try {
+        for (const [order, rows] of [
+          ['xyz', rotation],
+          ['zyx', [...rotation].reverse()],
+        ] as const) {
+          const { before, after } = await seedAndReimport(
+            competencyAdminApi.request,
+            config,
+            created,
+            name(`rotation-${order}`),
+            COMPETENCY_SETS.rotation,
+            competencyImportFile(rows, { format: 'csv' }),
+          );
+          expect(Object.keys(after), `tags, order ${order}`).toHaveLength(3);
+          expect(
+            [after['Competency X'], after['Competency Y'], after['Competency Z']].map(
+              (t) => t?.externalId,
+            ),
+            `Competency IDs, order ${order}`,
+          ).toEqual(['COMP-B', 'COMP-C', 'COMP-A']);
+          for (const value of ['Competency X', 'Competency Y', 'Competency Z']) {
+            expect(internalIdOf(after, value), `${value}, order ${order}`).toBe(
+              internalIdOf(before, value),
+            );
+          }
+        }
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+
+    test('renames onto an ID the same import frees and keeps the unit tagged', async ({
+      ownSection,
+      competencyAdminApi,
+      request: authorRequest,
+      config,
+    }) => {
+      const unit = only(ownSection.units).usageKey;
+      const created: number[] = [];
+      // Competency X is left out of the file, and Competency Y takes the ID X held.
+      const renamed = renameCompetencyIds(
+        COMPETENCY_SETS.freedId.filter((row) => row.id !== 'COMP-Z'),
+        { 'COMP-A': { id: 'COMP-Z' } },
+      );
+      try {
+        for (const [position, rows] of [
+          ['first', renamed],
+          ['last', [...renamed].reverse()],
+        ] as const) {
+          const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
+            competencyAdminApi.request,
+            config,
+            created,
+            {
+              name: name(`vacate-${position}`),
+              rows: COMPETENCY_SETS.freedId,
+              org: competencyAdminApi.org,
+            },
+          );
+          await setObjectTags(authorRequest, config, unit, taxonomy.id, ['Competency Y']);
+
+          await reimportThroughApi(
+            competencyAdminApi.request,
+            config,
+            taxonomy.id,
+            competencyImportFile(rows, { format: 'csv' }),
+          );
+
+          const after = await readTagIds(competencyAdminApi.request, config, taxonomy.id);
+          expect(Object.keys(after).sort(), `tags, rename ${position}`).toEqual([
+            'Competency Y',
+            'Neutral Competency 1',
+          ]);
+          expect(after['Competency Y']?.externalId, `Y's ID, rename ${position}`).toBe('COMP-Z');
+          expect(internalIdOf(after, 'Competency Y'), `Y, rename ${position}`).toBe(
+            internalIdOf(before, 'Competency Y'),
+          );
+          expect(after['Neutral Competency 1'], `N1, rename ${position}`).toEqual(
+            before['Neutral Competency 1'],
+          );
+          expect(
+            await appliedValues(authorRequest, config, unit, taxonomy.id),
+            `applied tags, rename ${position}`,
+          ).toEqual(['Competency Y']);
+        }
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+
+    test('lets a child follow its renamed parent', async ({ config, competencyAdminApi }) => {
+      const created: number[] = [];
+      try {
+        const { before, after } = await seedAndReimport(
+          competencyAdminApi.request,
+          config,
+          created,
+          name('parent-renamed'),
+          COMPETENCY_SETS.parentWithChild,
+          competencyImportFile(
+            renameCompetencyIds(COMPETENCY_SETS.parentWithChild, { 'COMP-P': { id: 'COMP-P2' } }),
+            { format: 'csv' },
+          ),
+        );
+        expect(after['Parent P']?.externalId).toBe('COMP-P2');
+        expect(internalIdOf(after, 'Parent P')).toBe(internalIdOf(before, 'Parent P'));
+        expect(after['Child C']?.externalId).toBe('COMP-C1');
+        expect(after['Child C']?.parentValue).toBe('Parent P');
+        expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+
+    test('renames a parent and its child together', async ({ config, competencyAdminApi }) => {
+      const created: number[] = [];
+      try {
+        const { before, after } = await seedAndReimport(
+          competencyAdminApi.request,
+          config,
+          created,
+          name('parent-and-child'),
+          COMPETENCY_SETS.parentWithChild,
+          competencyImportFile(
+            renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
+              'COMP-P': { id: 'COMP-P2' },
+              'COMP-C1': { id: 'COMP-C2' },
+            }),
+            { format: 'json' },
+          ),
+        );
+        expect(after['Parent P']?.externalId).toBe('COMP-P2');
+        expect(after['Child C']?.externalId).toBe('COMP-C2');
+        expect(internalIdOf(after, 'Parent P')).toBe(internalIdOf(before, 'Parent P'));
+        expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
+        expect(after['Child C']?.parentValue).toBe('Parent P');
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+
+    test('renames a Competency ID and the tag value together', async ({
+      config,
+      competencyAdminApi,
+    }) => {
+      const created: number[] = [];
+      try {
+        const { before, after } = await seedAndReimport(
+          competencyAdminApi.request,
+          config,
+          created,
+          name('id-and-value'),
+          COMPETENCY_SETS.parentWithChild,
+          competencyImportFile(
+            renameCompetencyIds(COMPETENCY_SETS.parentWithChild, {
+              'COMP-P': { id: 'COMP-P2', value: 'Parent P Renamed' },
+            }),
+            { format: 'csv' },
+          ),
+        );
+        expect(after['Parent P Renamed']?.externalId).toBe('COMP-P2');
+        expect(internalIdOf(after, 'Parent P Renamed')).toBe(internalIdOf(before, 'Parent P'));
+        expect(Object.keys(after)).not.toContain('Parent P');
+        expect(after['Child C']?.parentValue).toBe('Parent P Renamed');
+      } finally {
+        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+      }
+    });
+  },
+);
