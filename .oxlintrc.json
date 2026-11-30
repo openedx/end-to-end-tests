@@ -131,6 +131,9 @@
       // eslint-plugin-playwright's `flat/recommended` set, at its severities.
       "files": ["tests/**/*.ts"],
       "rules": {
+        // The set turns this one core rule off: a Playwright fixture that takes no
+        // other fixture has to destructure an empty object (`async ({}, use) =>`).
+        "no-empty-pattern": "off",
         "playwright/consistent-spacing-between-blocks": "warn",
         // `checkA11y` is the accessibility gate's assertion, `expectReportDownloaded`
         // (data-downloads.spec.ts) asserts a report's round trip, and
