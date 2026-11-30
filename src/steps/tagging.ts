@@ -462,6 +462,12 @@ export const COMPETENCY_SETS = {
     { id: 'COMP-P', value: 'Parent P' },
     { id: 'COMP-C1', value: 'Child C', parentId: 'COMP-P' },
   ],
+  /** A parent with two children. */
+  parentWithTwoChildren: [
+    { id: 'COMP-P', value: 'Parent P' },
+    { id: 'COMP-C1', value: 'Child C1', parentId: 'COMP-P' },
+    { id: 'COMP-C2', value: 'Child C2', parentId: 'COMP-P' },
+  ],
   /** Two parents, each with one child, parents first. */
   twoParents: [
     { id: 'COMP-1', value: 'Parent One' },
