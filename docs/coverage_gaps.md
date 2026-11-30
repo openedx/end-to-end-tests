@@ -239,14 +239,6 @@ One row per case, sorted by Test ID. `Reason` is one of:
 | TC-00650 | partial | Studio under AuthZ: the action is made through Studio's API as the role and read back from the platform. Studio's pages, dialogs and messages are not driven. |
 | TC-00651 | no test | New in sheet V2.0; no test carries the id yet. |
 | TC-00652 | no test | LTI 1.1 is not automated; only LTI 1.3 is in scope. |
-| TC-00653 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
 | TC-00654 | no test | LTI 1.1 is not automated; only LTI 1.3 is in scope. |
-| TC-00655 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
-| TC-00656 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
-| TC-00657 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
-| TC-00658 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
-| TC-00659 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
-| TC-00660 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
-| TC-00661 | no test | Covered by the LTI 1.3 specs, which are not merged yet. Remove this row when they land. |
 
 <!-- manual-check-table:end -->
