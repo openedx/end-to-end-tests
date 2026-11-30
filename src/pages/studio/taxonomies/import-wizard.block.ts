@@ -41,6 +41,8 @@ export class ImportWizardBlock {
   readonly continueButton: Locator;
   /** The Plan step's change lines; the "No changes" placeholder is not one of them. */
   readonly planActions: Locator;
+  /** The Upload step's plan-error block, shown when the backend rejects the chosen file. */
+  readonly uploadError: Locator;
   readonly typeSelect: Locator;
   readonly typeOptions: Locator;
   readonly nameInput: Locator;
@@ -61,6 +63,7 @@ export class ImportWizardBlock {
     this.importButton = this.dialog.locator(this.s.wizardImport);
     this.continueButton = this.dialog.locator(this.s.wizardContinue);
     this.planActions = this.planStep.locator(this.s.planAction);
+    this.uploadError = this.dialog.locator(this.s.uploadError);
     this.typeSelect = this.dialog.locator(this.s.typeSelect);
     this.typeOptions = this.typeSelect.locator('option');
     this.nameInput = this.dialog.locator(this.s.populateNameInput);
