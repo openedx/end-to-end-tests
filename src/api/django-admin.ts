@@ -257,3 +257,36 @@ export async function findAdminRowPk(
   }
   return firstAdminResultPk(await response.text(), adminPath);
 }
+
+/**
+ * Deletes one admin row through its confirmation page (`<adminPath>/<pk>/delete/`),
+ * as an operator would: open it for the CSRF token, then confirm. Throws when
+ * the page does not render or the delete is not answered with a redirect.
+ */
+export async function deleteAdminRow(
+  adminSession: APIRequestContext,
+  url: string,
+  what: string,
+): Promise<void> {
+  const html = await (await adminSession.get(url)).text();
+  const token = adminCsrfToken(html);
+  if (token === undefined) {
+    throw new ApiError(`${what}: the delete confirmation did not render.`, {
+      status: 200,
+      url,
+      body: html.slice(0, 300),
+    });
+  }
+  const response = await adminSession.post(url, {
+    form: { csrfmiddlewaretoken: token, post: 'yes' },
+    headers: { Referer: url },
+    maxRedirects: 0,
+  });
+  if (!adminSaveSucceeded(response.status())) {
+    throw new ApiError(`${what} failed (HTTP ${response.status()}).`, {
+      status: response.status(),
+      url,
+      body: (await response.text()).slice(0, 300),
+    });
+  }
+}

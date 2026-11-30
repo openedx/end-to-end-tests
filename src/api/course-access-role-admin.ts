@@ -3,7 +3,7 @@ import type { APIRequestContext } from '@playwright/test';
 import type { AppConfig } from '../config';
 import { ApiError } from './errors';
 import {
-  adminCsrfToken,
+  deleteAdminRow,
   assertAdminPage,
   decodeAdminEntities,
   findAdminRowPk,
@@ -95,28 +95,11 @@ export async function revokeLegacyRole(
   config: AppConfig,
   pk: string,
 ): Promise<void> {
-  const url = `${config.baseUrls.lms}${COURSE_ACCESS_ROLE_ADMIN}/${pk}/delete/`;
-  const html = await (await adminSession.get(url)).text();
-  const token = adminCsrfToken(html);
-  if (token === undefined) {
-    throw new ApiError('The course access role delete confirmation did not render.', {
-      status: 200,
-      url,
-      body: html.slice(0, 300),
-    });
-  }
-  const response = await adminSession.post(url, {
-    form: { csrfmiddlewaretoken: token, post: 'yes' },
-    headers: { Referer: url },
-    maxRedirects: 0,
-  });
-  if (response.status() < 300 || response.status() >= 400) {
-    throw new ApiError(`Removing course access role ${pk} failed (HTTP ${response.status()}).`, {
-      status: response.status(),
-      url,
-      body: (await response.text()).slice(0, 300),
-    });
-  }
+  await deleteAdminRow(
+    adminSession,
+    `${config.baseUrls.lms}${COURSE_ACCESS_ROLE_ADMIN}/${pk}/delete/`,
+    `Removing course access role ${pk}`,
+  );
 }
 
 /** One row of the legacy role table, as its change list renders it. */
