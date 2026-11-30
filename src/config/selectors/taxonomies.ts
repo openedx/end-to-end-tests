@@ -207,6 +207,15 @@ export const TAXONOMY_SELECTORS = {
   /** Import wizard steps (each a `data-testid` on its Stack). */
   uploadStep: '[data-testid="upload-step"]',
   populateStep: '[data-testid="populate-step"]',
+  /**
+   * The re-import Upload step's plan-error block. The selector stands in for the backend's
+   * error text, which the wizard shows whole in this one block: a `Container` with the
+   * Bootstrap `alert-danger` class and no role. The block is a direct child of the step,
+   * while the dropzone's own Paragon alert sits deeper, so the child combinator tells the
+   * two apart. The block has no `role="alert"` (TAG-009 in docs/findings.md). If it gets
+   * one, the selector can anchor on the role.
+   */
+  uploadError: '[data-testid="upload-step"] > .alert-danger',
   planStep: '[data-testid="plan-step"]',
   confirmStep: '[data-testid="confirm-step"]',
   /**
