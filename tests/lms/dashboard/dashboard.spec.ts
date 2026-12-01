@@ -1,10 +1,5 @@
 import { checkA11y } from '../../../src/a11y';
-import {
-  enrollInCourseViaApi,
-  fetchLearnerHome,
-  isEnrolled,
-  type LearnerHome,
-} from '../../../src/api';
+import { fetchLearnerHome, isEnrolled, type LearnerHome } from '../../../src/api';
 import { expect, test } from '../../../src/fixtures';
 import { testId } from '../../../src/reporting';
 
@@ -51,12 +46,12 @@ test.describe('Learner dashboard', () => {
       tag: ['@regression', '@studio', '@author', '@mfe-learner-dashboard'],
       annotation: testId('TC-00041'),
     },
-    async ({ config, contentCourse, courseKey, roundTripLearner }) => {
+    async ({ config, contentCourse, courseKey, roundTripLearner, enrollLearner }) => {
       // A learner of the suite's own with two enrollments, so that an order is
       // observable: the worker course first, then the configured course.
       const learner = roundTripLearner;
       const dashboard = learner.dashboardPage;
-      await enrollInCourseViaApi(learner.request, config, courseKey);
+      await enrollLearner(learner.request, courseKey);
       const home = (await fetchLearnerHome(learner.request, config)) as LearnerHome;
       const keys = (courses: LearnerHome['courses']) => courses.map((c) => c.courseRun.courseId);
       expect(keys(home.courses)).toEqual(
