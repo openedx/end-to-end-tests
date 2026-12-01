@@ -345,7 +345,7 @@ export async function clearObjectTagsBestEffort(
     try {
       await setObjectTags(request, config, objectId, taxonomyId, []);
     } catch {
-      // The leftover is a tag on a run-unique unit, which no later run reads.
+      // A leftover tag sits on a run-unique unit that no later test reads.
     }
   }
 }
