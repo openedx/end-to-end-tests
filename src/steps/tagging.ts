@@ -8,6 +8,7 @@ import {
   importTaxonomy,
   listTaxonomies,
   listTaxonomyTags,
+  setObjectTags,
   setTaxonomyOrgs,
   taxonomiesNamed,
   type ImportableTaxonomyType,
@@ -324,6 +325,27 @@ export async function deleteTaxonomiesBestEffort(
       await deleteTaxonomy(request, config, id);
     } catch {
       // A run-unique name means a leftover never collides with a later run.
+    }
+  }
+}
+
+/**
+ * Best-effort teardown of the tags a test applied: clears each object's tags from its
+ * taxonomy as `request`, the user who applied them. Run it before the taxonomy is deleted:
+ * object tags the suite leaves behind slow down later taxonomy deletes on a shared stack
+ * (TAG-007 in docs/findings.md). A failed clear is swallowed so one leftover never hides
+ * the test's own result.
+ */
+export async function clearObjectTagsBestEffort(
+  request: APIRequestContext,
+  config: AppConfig,
+  applied: readonly { readonly objectId: string; readonly taxonomyId: number }[],
+): Promise<void> {
+  for (const { objectId, taxonomyId } of applied) {
+    try {
+      await setObjectTags(request, config, objectId, taxonomyId, []);
+    } catch {
+      // The leftover is a tag on a run-unique unit, which no later run reads.
     }
   }
 }

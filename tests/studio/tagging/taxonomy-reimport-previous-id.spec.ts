@@ -15,6 +15,7 @@ import { TAXONOMY_SELECTORS, TIMEOUTS, getRunId, type AppConfig } from '../../..
 import { expect, test, type TaxonomyAdmin } from '../../../src/fixtures';
 import {
   COMPETENCY_SETS,
+  clearObjectTagsBestEffort,
   competencyImportFile,
   deleteTaxonomiesBestEffort,
   downloadText,
@@ -48,7 +49,8 @@ import {
  * case keeps to the end, the taxonomy delete included. The author builds its own section
  * with one unit and tags the unit; the admin seeds the taxonomy and assigns it to the suite
  * org only, which is what lets the author tag with it. The oracle is the tag's database id,
- * plus the unit's applied tags and their count read as the author. The other cases assign
+ * plus the unit's applied tags and their count read as the author. Teardown clears the
+ * unit's tags as the author before the taxonomy is deleted. The other cases assign
  * no org, because the admin sees every taxonomy.
  *
  * Every wizard run starts from a fresh page load, because choosing the same file again
@@ -244,6 +246,7 @@ test.describe(
       void studioAuthorSession;
       const { detail, request } = competencyTaxonomyAdmin;
       const created: number[] = [];
+      const applied: { objectId: string; taxonomyId: number }[] = [];
       try {
         const unit = await authorUnit(page.request, config, contentCourse.courseKey);
         const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
@@ -252,6 +255,7 @@ test.describe(
           org: competencyTaxonomyAdmin.org,
         });
         created.push(taxonomy.id);
+        applied.push({ objectId: unit, taxonomyId: taxonomy.id });
         await setObjectTags(page.request, config, unit, taxonomy.id, ['Competency A']);
 
         await detail.goto(taxonomy.id);
@@ -271,6 +275,7 @@ test.describe(
         ]);
         expect(tagCountFor(await fetchObjectTagCounts(page.request, config, [unit]), unit)).toBe(1);
       } finally {
+        await clearObjectTagsBestEffort(page.request, config, applied);
         await deleteTaxonomiesBestEffort(request, config, created);
       }
     });
@@ -285,6 +290,7 @@ test.describe(
       void studioAuthorSession;
       const { detail, request } = competencyTaxonomyAdmin;
       const created: number[] = [];
+      const applied: { objectId: string; taxonomyId: number }[] = [];
       try {
         const unit = await authorUnit(page.request, config, contentCourse.courseKey);
         const { taxonomy, tags: before } = await seedCompetencyTaxonomy(request, config, {
@@ -293,6 +299,7 @@ test.describe(
           org: competencyTaxonomyAdmin.org,
         });
         created.push(taxonomy.id);
+        applied.push({ objectId: unit, taxonomyId: taxonomy.id });
         await setObjectTags(page.request, config, unit, taxonomy.id, [
           'Competency X',
           'Competency Y',
@@ -328,6 +335,7 @@ test.describe(
         ]);
         expect(tagCountFor(await fetchObjectTagCounts(page.request, config, [unit]), unit)).toBe(2);
       } finally {
+        await clearObjectTagsBestEffort(page.request, config, applied);
         await deleteTaxonomiesBestEffort(request, config, created);
       }
     });
@@ -518,6 +526,7 @@ test.describe(
     }) => {
       void studioAuthorSession;
       const created: number[] = [];
+      const applied: { objectId: string; taxonomyId: number }[] = [];
       // Competency X is left out of the file, and Competency Y takes the ID X held.
       const renamed = renameCompetencyIds(
         COMPETENCY_SETS.freedId.filter((row) => row.id !== 'COMP-Z'),
@@ -539,6 +548,7 @@ test.describe(
             },
           );
           created.push(taxonomy.id);
+          applied.push({ objectId: unit, taxonomyId: taxonomy.id });
           await setObjectTags(page.request, config, unit, taxonomy.id, ['Competency Y']);
 
           await reimportThroughApi(
@@ -566,6 +576,7 @@ test.describe(
           ).toEqual(['Competency Y']);
         }
       } finally {
+        await clearObjectTagsBestEffort(page.request, config, applied);
         await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
       }
     });
@@ -643,6 +654,7 @@ test.describe(
         expect(after['Parent P Renamed']?.externalId).toBe('COMP-P2');
         expect(internalIdOf(after, 'Parent P Renamed')).toBe(internalIdOf(before, 'Parent P'));
         expect(Object.keys(after)).not.toContain('Parent P');
+        expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
         expect(after['Child C']?.parentValue).toBe('Parent P Renamed');
       } finally {
         await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
@@ -673,7 +685,7 @@ test.describe(
         );
         expect(after['Parent One']?.externalId).toBe('COMP-3');
         expect(after['Parent Three']?.externalId).toBe('COMP-1');
-        for (const value of ['Parent One', 'Parent Three']) {
+        for (const value of ['Parent One', 'Parent Three', 'Child One', 'Child Three']) {
           expect(internalIdOf(after, value), value).toBe(internalIdOf(before, value));
         }
         expect(after['Child One']?.parentValue).toBe('Parent One');
