@@ -245,7 +245,8 @@ over the whole sheet. The `BTR sheet drift` workflow compares it with the live
 sheet every day and keeps one issue open per release while they differ,
 listing each reworded, added, removed or renumbered case beside the specs that
 carry its id. The check only reads the sheet's CSV export, without
-credentials.
+credentials. The same hashes let the sheet itself colour a reworded case; see
+[`docs/btr_test_plan_sheet.md`](docs/btr_test_plan_sheet.md).
 
 ```sh
 npm run btr:drift -- --release willow              # report: test-results/btr-drift/
