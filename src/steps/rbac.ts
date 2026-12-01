@@ -19,6 +19,7 @@ import {
   listReports,
   setOrgFlagOverride,
   updateXBlock,
+  type AuthzWriteResult,
   type MigrationType,
 } from '../api';
 import { pollUntil, type PollOutcome } from './poll';
@@ -193,6 +194,59 @@ export async function disableAuthzForCourse(
       ? (await waitForMigrationRun(adminSession, config, courseKey, 'rollback')).satisfied
       : false;
   return { enabled: flagState.last, rolledBack };
+}
+
+/**
+ * Whether `error` is the roles API refusing a role as not defined in the scope: a
+ * 400 whose body is a validation error on the `role` field. Read from the body's
+ * shape, not its message.
+ */
+export function isRoleUndefinedInScope(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 400) return false;
+  try {
+    const body = JSON.parse(error.body) as unknown;
+    return typeof body === 'object' && body !== null && 'role' in body;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * {@link assignRole}, retried while the roles API answers that the role is not
+ * defined in the scope ({@link isRoleUndefinedInScope}).
+ *
+ * For a role the platform ships, that answer is a server process holding an empty
+ * policy, not a fact about the role. openedx-authz builds its enforcer lazily and
+ * without a lock: when two requests are the first to reach a process, one can
+ * replace the loaded enforcer with an unloaded one, and that process then knows
+ * no role until the policy version changes. Requests spread over the server's
+ * processes, so a retry reaches a healthy one, and the write it makes changes the
+ * version, which makes every process load the policy again (`RBAC-020` in
+ * docs/findings.md).
+ *
+ * Any other failure is thrown at once. Out of budget, the last refusal is thrown.
+ */
+export async function assignRoleOnceDefined(
+  request: APIRequestContext,
+  config: AppConfig,
+  input: Parameters<typeof assignRole>[2],
+  timeoutMs: number = TIMEOUTS.rbacMigration,
+): Promise<AuthzWriteResult> {
+  type Attempt = { readonly result: AuthzWriteResult } | { readonly refusal: unknown };
+  const outcome = await pollUntil<Attempt>(
+    async () => {
+      try {
+        return { result: await assignRole(request, config, input) };
+      } catch (error) {
+        if (!isRoleUndefinedInScope(error)) throw error;
+        return { refusal: error };
+      }
+    },
+    (attempt) => 'result' in attempt,
+    timeoutMs,
+  );
+  if ('result' in outcome.last) return outcome.last.result;
+  throw outcome.last.refusal;
 }
 
 /**
