@@ -19,6 +19,18 @@ import { waitForWrite } from './wait-for-write';
 
 type OutlineLevel = 'section' | 'subsection' | 'unit';
 
+/**
+ * How the outline's status bar formats a date: the authoring MFE's
+ * `FormattedDate` with `month="short"`, `day="2-digit"`, `year="numeric"`
+ * (`src/course-outline/status-bar/StatusBar.tsx`), so the 1st of the month reads
+ * "Dec 01, 2026", not "Dec 1, 2026".
+ */
+export const STATUS_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  month: 'short',
+  day: '2-digit',
+  year: 'numeric',
+};
+
 /** Per-level anchors, indexed type-safely (a template-keyed lookup is `string | undefined`). */
 const EDIT_FIELD: Record<OutlineLevel, string> = {
   section: STUDIO_OUTLINE_PAGE_SELECTORS.sectionEditField,
@@ -122,13 +134,11 @@ export class StudioCourseOutlinePage {
    */
   async formatStatusDate(iso: string): Promise<string> {
     return this.page.evaluate(
-      (value) =>
-        new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }).format(new Date(value)),
-      iso,
+      ({ value, format }) =>
+        new Intl.DateTimeFormat(document.documentElement.lang || undefined, format).format(
+          new Date(value),
+        ),
+      { value: iso, format: STATUS_DATE_FORMAT },
     );
   }
 
