@@ -177,9 +177,9 @@ shards that did run to their own tab, leaves `Latest` alone and fails. The
 workflow's job summary links the new tab.
 
 **`Export`, for a BTR test-plan sheet.** A publish that replaces `Latest` also
-rewrites `Export`: one row per case in A:E (`BTR Test ID`, `E2E Result`,
-`E2E Manual Check`, `E2E Notes`, `E2E Test Run URL`) and the run it came from
-in G:H. A test-plan sheet pulls it in with one
+rewrites `Export`: one row per case in A:F (`BTR Test ID`, `E2E Result`,
+`E2E Manual Check`, `E2E Notes`, `E2E Test Run URL`, `E2E Plan Hash`) and the
+run it came from in G:H. A test-plan sheet pulls it in with one
 `=IMPORTRANGE("<this sheet's URL>", "Export!A:H")` on a hidden tab and looks
 each row up by test id, so the publisher never writes to the plan sheet. The
 column order is a contract with those formulas: append, never reorder.
@@ -206,6 +206,16 @@ column order is a contract with those formulas: append, never reorder.
 - A case the table lists as `no test` gets a row (`unverified`) so the plan
   sheet can say why; a case in neither has no row and takes the lookup's
   default.
+- **E2E Plan Hash** is the hash of the case's test-plan row as the tested
+  commit locked it in `.ci/btr-test-plan/<plan>.json`: the wording these specs
+  were written against (see DEVELOPER.md, "When the BTR test plan sheet
+  changes"). `<plan>` is the release's `testPlan` in
+  `.ci/openedx-releases.json`, or the release's name; `--test-plan` overrides
+  the path. A plan sheet that computes the same hash over its own row can mark
+  the rows reworded since the specs were written. The hash is the first 16 hex
+  characters of the SHA-256 of `JSON.stringify([id, title, setup, description])`
+  over the normalized cells (`normalizeCell` in `scripts/btr-sheet/drift.mts`).
+  The column is empty when the release has no lock file, with a `::notice::`.
 
 **Tab order.** `Latest`, `Runs`, the hidden `_meta` and `Export` come first, then the run
 tabs newest first, then any tab a person added. Every publish puts the tabs

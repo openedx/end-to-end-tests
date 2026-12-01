@@ -432,10 +432,28 @@ const RUN_URL = 'https://github.com/openedx/end-to-end-tests/actions/runs/123456
 
 test.describe('renderExport', { tag: '@unit' }, () => {
   const grid = renderExport(EXPORT_RUN, CTX, GAPS);
+
+  test('carries the locked plan hash of each case in column F, when there is a lock', () => {
+    expect(new Set(grid.slice(1).map((row) => row[5]))).toEqual(new Set(['']));
+    const hashes = new Map([
+      ['TC-00003', 'aaaaaaaaaaaaaaaa'],
+      ['TC-00311', 'bbbbbbbbbbbbbbbb'],
+    ]);
+    const hashed = renderExport(EXPORT_RUN, CTX, GAPS, hashes);
+    const column = new Map(hashed.slice(1).map((row) => [row[0], row[5]]));
+    expect(column.get('TC-00003')).toBe('aaaaaaaaaaaaaaaa');
+    expect(column.get('TC-00311')).toBe('bbbbbbbbbbbbbbbb');
+    // A case the lock does not hold has no hash to compare.
+    expect(column.get('TC-00005')).toBe('');
+    expect(new Set(hashed.map((row) => row.length))).toEqual(new Set([EXPORT_WIDTH]));
+  });
+
   const byId = new Map(grid.slice(1).map((row) => [row[0], row.slice(1, 5)]));
 
   test('has the contract header, one width, and rows sorted by test id', () => {
-    expect(grid[0]?.slice(0, 5)).toEqual([...EXPORT_HEADER]);
+    expect(grid[0]?.slice(0, 6)).toEqual([...EXPORT_HEADER]);
+    // The run-info block has always started at G: sheets import `Export!A:H`.
+    expect(grid[0]?.slice(6)).toEqual(['Release', 'verawood']);
     expect(new Set(grid.map((row) => row.length))).toEqual(new Set([EXPORT_WIDTH]));
     expect(grid.slice(1).map((row) => row[0])).toEqual([
       'TC-00003',
@@ -585,22 +603,18 @@ test.describe('renderExport', { tag: '@unit' }, () => {
   });
 
   test('carries the run it came from beside the table', () => {
-    expect(grid.slice(0, EXPORT_INFO_LABELS.length).map((row) => row.slice(5))).toEqual([
-      ['', 'Release', 'verawood'],
-      ['', 'Run', '123456'],
-      ['', 'Run URL', RUN_URL],
-      ['', 'Started (UTC)', '2026-09-15T09:14:05.000Z'],
-      ['', 'Commit', 'abcdef1'],
-      [
-        '',
-        'Coverage gaps reviewed against',
-        'Willow Test Sheet V2.0 (2026-11-19), suite at abc1234.',
-      ],
-      ['', 'Summary', 'e2e on verawood · run 123456 · 2026-09-15 · abcdef1'],
+    expect(grid.slice(0, EXPORT_INFO_LABELS.length).map((row) => row.slice(6))).toEqual([
+      ['Release', 'verawood'],
+      ['Run', '123456'],
+      ['Run URL', RUN_URL],
+      ['Started (UTC)', '2026-09-15T09:14:05.000Z'],
+      ['Commit', 'abcdef1'],
+      ['Coverage gaps reviewed against', 'Willow Test Sheet V2.0 (2026-11-19), suite at abc1234.'],
+      ['Summary', 'e2e on verawood · run 123456 · 2026-09-15 · abcdef1'],
     ]);
     // Rows past the block (header + 19 cases = 20 rows, 7 labels) are blank there.
-    expect(grid.slice(EXPORT_INFO_LABELS.length).map((row) => row.slice(5))).toEqual(
-      Array.from({ length: 13 }, () => ['', '', '']),
+    expect(grid.slice(EXPORT_INFO_LABELS.length).map((row) => row.slice(6))).toEqual(
+      Array.from({ length: 13 }, () => ['', '']),
     );
   });
 

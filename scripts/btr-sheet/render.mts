@@ -37,8 +37,10 @@ export const TABLE_HEADER: readonly string[] = [
 ];
 
 /**
- * Columns A:E of the `Export` tab: what a test-plan sheet imports. The order is
+ * Columns A:F of the `Export` tab: what a test-plan sheet imports. The order is
  * a contract with the lookup formulas in that sheet, so append, never reorder.
+ * F was a blank separator before it carried the plan hash, which is why the
+ * run-info block still starts at G.
  */
 export const EXPORT_HEADER: readonly string[] = [
   'BTR Test ID',
@@ -46,10 +48,11 @@ export const EXPORT_HEADER: readonly string[] = [
   'E2E Manual Check',
   'E2E Notes',
   'E2E Test Run URL',
+  'E2E Plan Hash',
 ];
 
-/** Width of the `Export` grid: A:E, a blank column, then the run-info label and value. */
-export const EXPORT_WIDTH = EXPORT_HEADER.length + 3;
+/** Width of the `Export` grid: A:F, then the run-info label and value in G:H. */
+export const EXPORT_WIDTH = EXPORT_HEADER.length + 2;
 
 /** Labels of the run-info block in `Export!G:H`, top to bottom. The last is one line for display. */
 export const EXPORT_INFO_LABELS: readonly string[] = [
@@ -432,7 +435,7 @@ function exportRunInfo(run: BtrRun, ctx: PublishContext, gaps: CoverageGaps | un
 }
 
 /**
- * The `Export` tab: one row per case in A:E, and the run it came from in G:H.
+ * The `Export` tab: one row per case in A:F, and the run it came from in G:H.
  *
  * - **E2E Result** is the run's verdict, except that a case held for a known
  *   product defect (a `test.fail()`, or a `test.fixme()` citing a finding or
@@ -445,8 +448,19 @@ function exportRunInfo(run: BtrRun, ctx: PublishContext, gaps: CoverageGaps | un
  * - Cases the table lists as `no test` get a row of their own (`unverified`),
  *   so the sheet can say why nothing ran. A case in neither the run nor the
  *   table has no row; the importing sheet's lookup supplies the default.
+ * - **E2E Plan Hash** is the hash of the case's row in the test plan as the
+ *   tested commit locked it (`.ci/btr-test-plan/`, see `drift.mts`): the
+ *   wording these specs were written against. A plan sheet that computes the
+ *   same hash over its own row can mark the rows reworded since. Empty when
+ *   the release has no lock file or the lock does not hold the case.
  */
-export function renderExport(run: BtrRun, ctx: PublishContext, gaps?: CoverageGaps): Grid {
+export function renderExport(
+  run: BtrRun,
+  ctx: PublishContext,
+  gaps?: CoverageGaps,
+  planHashes?: ReadonlyMap<string, string>,
+): Grid {
+  const planHash = (testId: string): string => planHashes?.get(testId) ?? '';
   const url = run.run.ci?.runUrl ?? '';
   const ran = new Set(run.cases.map((c) => c.testId));
 
@@ -455,11 +469,25 @@ export function renderExport(run: BtrRun, ctx: PublishContext, gaps?: CoverageGa
     const gap = found && found.reason !== 'no test' ? found : undefined;
     const manual = c.verdict !== 'verified' || gap !== undefined || c.tests.some(isDisputed);
     const notes = [gap ? gapNote(gap) : '', exportRunNotes(c.tests)].filter(Boolean).join('\n');
-    return [c.testId, exportResult(c), manual ? 'yes' : 'no', plainCell(notes), url];
+    return [
+      c.testId,
+      exportResult(c),
+      manual ? 'yes' : 'no',
+      plainCell(notes),
+      url,
+      planHash(c.testId),
+    ];
   });
   for (const gap of gaps?.byTestId.values() ?? []) {
     if (gap.reason === 'no test' && !ran.has(gap.testId)) {
-      rows.push([gap.testId, 'unverified', 'yes', plainCell(gapNote(gap)), url]);
+      rows.push([
+        gap.testId,
+        'unverified',
+        'yes',
+        plainCell(gapNote(gap)),
+        url,
+        planHash(gap.testId),
+      ]);
     }
   }
   rows.sort((a, b) => (a[0] ?? '').localeCompare(b[0] ?? ''));
@@ -469,7 +497,6 @@ export function renderExport(run: BtrRun, ctx: PublishContext, gaps?: CoverageGa
   const height = Math.max(table.length, EXPORT_INFO_LABELS.length);
   return Array.from({ length: height }, (_, i) => [
     ...(table[i] ?? EXPORT_HEADER.map(() => '')),
-    '',
     EXPORT_INFO_LABELS[i] ?? '',
     plainCell(info[i] ?? ''),
   ]);
