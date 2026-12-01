@@ -20,6 +20,7 @@
     "test:debug": "playwright test --debug",
     "report": "playwright show-report",
     "btr:publish": "node scripts/publish-btr-sheet.mts",
+    "btr:drift": "node scripts/check-btr-drift.mts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "prettier --write .",

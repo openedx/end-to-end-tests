@@ -235,6 +235,42 @@ Keep one row per case, sorted by Test ID, with a `Reason` from the legend above
 the table. `npx playwright test --project=unit tests/reporting/coverage-gaps.spec.ts`
 checks the shape.
 
+## When the BTR test plan sheet changes
+
+The specs carry a case's id; the case's wording lives in a sheet that changes
+without this repository hearing of it. `.ci/btr-test-plan/<release>.json` is
+the version the suite was written against: per case, the title, setup notes
+and description (normalized) with a hash of them and the id, plus one hash
+over the whole sheet. The `BTR sheet drift` workflow compares it with the live
+sheet every day and keeps one issue open per release while they differ,
+listing each reworded, added, removed or renumbered case beside the specs that
+carry its id. The check only reads the sheet's CSV export, without
+credentials.
+
+```sh
+npm run btr:drift -- --release willow              # report: test-results/btr-drift/
+npm run btr:drift -- --release willow --update --only TC-00012,TC-00340
+npm run btr:drift -- --release willow --update --only without-id   # rows with no id yet
+npm run btr:drift -- --release willow --update     # accept the whole sheet
+```
+
+Updating the lock file says "the specs for these cases were read against the
+new wording", so do it in the PR that changes those specs (or that found
+nothing to change), a few cases at a time with `--only` if the drift is large.
+A new case needs a spec or a row in the coverage-gaps table above. A column
+the check cannot find, or a sheet that lost most of its cases, fails the
+workflow instead of being reported as drift. To lock a new release's sheet:
+`--release <name> --update --sheet <url with gid=>`, then add the release to
+the workflow's matrix. `--sheet` locks the whole sheet, so it does not combine
+with `--only`.
+
+The lock file holds the sheet's text as it is, typos and stray line breaks
+included: never edit it by hand, since a corrected word would read as drift on
+the next check. A correction belongs in the sheet, and then arrives here as a
+reworded case. The one thing changed on the way in is an e-mail address that
+could be a person's, which is stored (and hashed) as `<email>`; addresses at
+`example.com`, `.org` and `.net` are kept.
+
 ## Accessibility
 
 `await checkA11y(page, { label: '<surface>' })` on every surface a spec visits.
