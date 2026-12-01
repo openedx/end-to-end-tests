@@ -12,7 +12,7 @@ import {
 } from '../../../src/api';
 import { checkA11y } from '../../../src/a11y';
 import { TAXONOMY_SELECTORS, TIMEOUTS, getRunId, type AppConfig } from '../../../src/config';
-import { expect, test, type TaxonomyAdmin } from '../../../src/fixtures';
+import { expect, test, type CompetencyAdminApi, type TaxonomyAdmin } from '../../../src/fixtures';
 import {
   COMPETENCY_SETS,
   clearObjectTagsBestEffort,
@@ -42,16 +42,20 @@ import {
  * and deletes it in `finally`: an import changes the taxonomy, so a second case could not
  * reuse it.
  *
+ * {@link competencyTaxonomyAdmin} holds the cross-worker admin lock for the whole test,
+ * the taxonomy delete included. {@link competencyAdminApi} takes it only for each admin
+ * call, so an endpoint case waits for the lock only while it seeds, imports, reads back or
+ * deletes.
+ *
  * The cases that check a tag stays on a unit (a rename, a swap and a freed-ID rename) list
  * `contentCourse` and `studioAuthorSession` before the admin fixture, because provisioning
- * the worker author and its course takes the admin lock itself. The section, the unit and
- * the tags are built in the test body while the admin fixture holds the lock, which every
- * case keeps to the end, the taxonomy delete included. The author builds its own section
- * with one unit and tags the unit; the admin seeds the taxonomy and assigns it to the suite
- * org only, which is what lets the author tag with it. The oracle is the tag's database id,
- * plus the unit's applied tags and their count read as the author. Teardown clears the
- * unit's tags as the author before the taxonomy is deleted. The other cases assign
- * no org, because the admin sees every taxonomy.
+ * the worker author and its course takes the admin lock itself, and the wizard cases' admin
+ * fixture holds the lock from its own setup on, so it has to be set up last. The author
+ * builds its own section with one unit and tags the unit; the admin seeds the taxonomy and
+ * assigns it to the suite org only, which is what lets the author tag with it. The oracle
+ * is the tag's database id, plus the unit's applied tags and their count read as the
+ * author. Teardown clears the unit's tags as the author before the taxonomy is deleted.
+ * The other cases assign no org, because the admin sees every taxonomy.
  *
  * Every wizard run starts from a fresh page load, because choosing the same file again
  * in one page session leaves Continue doing nothing
@@ -67,8 +71,8 @@ test.describe(
   'Re-import with previous_id',
   { tag: ['@regression', '@studio', '@author', '@mfe-authoring', '@taxonomies', '@competencies'] },
   () => {
-    // The admin fixtures hold the cross-worker admin lock for the whole test, so a test can
-    // wait for it; the UI cases walk the wizard and delete in teardown, which can be slow
+    // A test can wait for the cross-worker admin lock, which the wizard cases hold for the
+    // whole test; the UI cases walk the wizard and delete in teardown, which can be slow
     // (TAG-007 in docs/findings.md).
     test.describe.configure({ timeout: TIMEOUTS.contentTest });
 
@@ -125,23 +129,35 @@ test.describe(
 
     /**
      * Seeds a taxonomy of `rows`, re-imports `file` into it through the endpoints and reads
-     * every tag's ids before and after. A rejected plan or import throws.
+     * every tag's ids before and after, all in one admin call. A rejected plan or import
+     * throws.
      */
-    async function seedAndReimport(
-      admin: APIRequestContext,
+    function seedAndReimport(
+      api: CompetencyAdminApi,
       config: AppConfig,
       created: number[],
       variant: string,
       rows: Parameters<typeof seedCompetencyTaxonomy>[2]['rows'],
       file: ReturnType<typeof competencyImportFile>,
     ): Promise<{ before: Record<string, TagIds>; after: Record<string, TagIds> }> {
-      const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, {
-        name: name(variant),
-        rows,
+      return api.asAdmin(async (admin) => {
+        const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, {
+          name: name(variant),
+          rows,
+        });
+        created.push(taxonomy.id);
+        await reimportThroughApi(admin, config, taxonomy.id, file);
+        return { before, after: await readTagIds(admin, config, taxonomy.id) };
       });
-      created.push(taxonomy.id);
-      await reimportThroughApi(admin, config, taxonomy.id, file);
-      return { before, after: await readTagIds(admin, config, taxonomy.id) };
+    }
+
+    /** Best-effort teardown of the taxonomies an endpoint case seeded, in one admin call. */
+    function deleteAsAdmin(
+      api: CompetencyAdminApi,
+      config: AppConfig,
+      created: readonly number[],
+    ): Promise<void> {
+      return api.asAdmin((admin) => deleteTaxonomiesBestEffort(admin, config, created));
     }
 
     /**
@@ -407,7 +423,7 @@ test.describe(
       const created: number[] = [];
       try {
         const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
+          competencyAdminApi,
           config,
           created,
           'idempotent',
@@ -418,7 +434,7 @@ test.describe(
         );
         expect(after).toEqual(before);
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -429,7 +445,7 @@ test.describe(
       const created: number[] = [];
       try {
         const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
+          competencyAdminApi,
           config,
           created,
           'new-row',
@@ -450,7 +466,7 @@ test.describe(
           expect(after[value]).toEqual(ids);
         }
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -458,7 +474,7 @@ test.describe(
       const created: number[] = [];
       try {
         const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
+          competencyAdminApi,
           config,
           created,
           'case-only',
@@ -472,7 +488,7 @@ test.describe(
         expect(after['Competency A']?.externalId).toBe('comp-a');
         expect(internalIdOf(after, 'Competency A')).toBe(internalIdOf(before, 'Competency A'));
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -492,7 +508,7 @@ test.describe(
           ['zyx', [...rotation].reverse()],
         ] as const) {
           const { before, after } = await seedAndReimport(
-            competencyAdminApi.request,
+            competencyAdminApi,
             config,
             created,
             `rotation-${order}`,
@@ -513,7 +529,7 @@ test.describe(
           }
         }
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -538,27 +554,26 @@ test.describe(
           ['first', renamed],
           ['last', [...renamed].reverse()],
         ] as const) {
-          const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-            competencyAdminApi.request,
-            config,
-            {
+          const { taxonomy, tags: before } = await competencyAdminApi.asAdmin((admin) =>
+            seedCompetencyTaxonomy(admin, config, {
               name: name(`vacate-${position}`),
               rows: COMPETENCY_SETS.freedId,
               org: competencyAdminApi.org,
-            },
+            }),
           );
           created.push(taxonomy.id);
           applied.push({ objectId: unit, taxonomyId: taxonomy.id });
           await setObjectTags(page.request, config, unit, taxonomy.id, ['Competency Y']);
 
-          await reimportThroughApi(
-            competencyAdminApi.request,
-            config,
-            taxonomy.id,
-            competencyImportFile(rows, { format: 'csv' }),
-          );
-
-          const after = await readTagIds(competencyAdminApi.request, config, taxonomy.id);
+          const after = await competencyAdminApi.asAdmin(async (admin) => {
+            await reimportThroughApi(
+              admin,
+              config,
+              taxonomy.id,
+              competencyImportFile(rows, { format: 'csv' }),
+            );
+            return readTagIds(admin, config, taxonomy.id);
+          });
           expect(Object.keys(after).sort(), `tags, rename ${position}`).toEqual([
             'Competency Y',
             'Neutral Competency 1',
@@ -577,7 +592,7 @@ test.describe(
         }
       } finally {
         await clearObjectTagsBestEffort(page.request, config, applied);
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -585,7 +600,7 @@ test.describe(
       const created: number[] = [];
       try {
         const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
+          competencyAdminApi,
           config,
           created,
           'parent-renamed',
@@ -601,7 +616,7 @@ test.describe(
         expect(after['Child C']?.parentValue).toBe('Parent P');
         expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -609,7 +624,7 @@ test.describe(
       const created: number[] = [];
       try {
         const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
+          competencyAdminApi,
           config,
           created,
           'parent-and-child',
@@ -628,7 +643,7 @@ test.describe(
         expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
         expect(after['Child C']?.parentValue).toBe('Parent P');
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -639,7 +654,7 @@ test.describe(
       const created: number[] = [];
       try {
         const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
+          competencyAdminApi,
           config,
           created,
           'id-and-value',
@@ -657,7 +672,7 @@ test.describe(
         expect(internalIdOf(after, 'Child C')).toBe(internalIdOf(before, 'Child C'));
         expect(after['Child C']?.parentValue).toBe('Parent P Renamed');
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
 
@@ -668,7 +683,7 @@ test.describe(
       const created: number[] = [];
       try {
         const { before, after } = await seedAndReimport(
-          competencyAdminApi.request,
+          competencyAdminApi,
           config,
           created,
           'parents-swap',
@@ -691,7 +706,7 @@ test.describe(
         expect(after['Child One']?.parentValue).toBe('Parent One');
         expect(after['Child Three']?.parentValue).toBe('Parent Three');
       } finally {
-        await deleteTaxonomiesBestEffort(competencyAdminApi.request, config, created);
+        await deleteAsAdmin(competencyAdminApi, config, created);
       }
     });
   },

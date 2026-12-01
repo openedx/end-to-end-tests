@@ -942,11 +942,12 @@ export interface TestFixtures {
    */
   competencyTaxonomyAdmin: TaxonomyAdmin;
   /**
-   * {@link adminApi} for API-only cases tagged `@competencies`: the admin's API session
-   * and the suite org, held under the admin lock for the whole test, with the same checks
-   * as {@link competencyTaxonomyAdmin} (skips like it without an admin or the `taxonomies`
-   * capability, refuses an untagged test, fails when the content-tagging API serves no
-   * `taxonomy_type`). Cases that drive the taxonomy pages use
+   * Admin API calls for API-only cases tagged `@competencies`: the suite org and
+   * `asAdmin`, which holds the admin lock for each call only, so a test waits for the lock
+   * only while it does admin work. Runs the same checks as {@link competencyTaxonomyAdmin}
+   * before it takes the lock: skips like it without an admin or the `taxonomies`
+   * capability, refuses an untagged test, and fails when the content-tagging API serves no
+   * `taxonomy_type`. Cases that drive the taxonomy pages use
    * {@link competencyTaxonomyAdmin} instead.
    */
   competencyAdminApi: CompetencyAdminApi;
@@ -1119,14 +1120,18 @@ export interface UploadAgreements {
 }
 
 /**
- * What {@link TestFixtures.competencyAdminApi} hands a spec: the admin's API session and
- * the suite org.
+ * What {@link TestFixtures.competencyAdminApi} hands a spec: the suite org and a way to run
+ * admin API calls.
  */
 export interface CompetencyAdminApi {
-  /** The admin's API session, the same as {@link TestFixtures.adminApi}. */
-  readonly request: APIRequestContext;
   /** The content org taxonomies are assigned to (whose courses' drawers list them). */
   readonly org: string;
+  /**
+   * Runs `work` on a new admin API session signed in to Studio, under the admin lock for
+   * the call only, and disposes the session afterwards. The lock is not reentrant, so
+   * `work` must not take it again.
+   */
+  asAdmin<T>(work: (admin: APIRequestContext) => Promise<T>): Promise<T>;
 }
 
 /** What {@link TestFixtures.taxonomyAdmin} hands a spec: the admin's taxonomy pages and API session. */
@@ -4617,11 +4622,13 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(taxonomyAdmin);
   },
 
-  competencyAdminApi: async ({ adminApi, config }, use, testInfo) => {
+  competencyAdminApi: async ({ playwright, config }, use, testInfo) => {
     requireCapabilityTag(testInfo, 'competencies');
     const org = requireTaxonomyAdmin(config);
-    await requireTaxonomyTypeServed(adminApi, config);
-    await use({ request: adminApi, org });
+    const asAdmin = <T>(work: (admin: APIRequestContext) => Promise<T>): Promise<T> =>
+      withStudioAdminRequest(playwright, config, work);
+    await asAdmin((admin) => requireTaxonomyTypeServed(admin, config));
+    await use({ org, asAdmin });
   },
 
   authorTaxonomyPages: async ({ page, config, studioAuthorSession }, use) => {
