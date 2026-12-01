@@ -212,12 +212,18 @@ export function linkTargets(urls: readonly string[]): readonly string[] {
  * on the dashboard itself, whose own header leaves it out — and the shell
  * reaches it through its logo instead (and, on the dashboard, its "Courses"
  * link; see `BASE-007`).
+ *
+ * On a course page the shell's menu does hold a dashboard item: the learning
+ * app adds one ahead of sign-out while one of its own routes is active. The
+ * site configuration does not say where it points, so the caller passes the
+ * shell's own route to the dashboard (`HeaderBlock.dashboardLink`) as
+ * `shellCourseDashboardUrl`; it is ignored for the legacy headers.
  */
 export function expectedUserMenu(
   generation: ChromeGeneration,
   chrome: ChromeConfig,
   username: string,
-  options: { readonly onDashboard?: boolean } = {},
+  options: { readonly onDashboard?: boolean; readonly shellCourseDashboardUrl?: string } = {},
 ): readonly string[] {
   const join = (base: string | undefined, path: string) =>
     base === undefined ? undefined : `${base.replace(/\/$/, '')}${path}`;
@@ -228,6 +234,7 @@ export function expectedUserMenu(
     join(chrome.accountProfileUrl, `/u/${username}`),
     chrome.accountSettingsUrl,
     chrome.orderHistoryUrl,
+    generation === 'shell' ? options.shellCourseDashboardUrl : undefined,
     chrome.logoutUrl,
   ];
   return linkTargets(items.filter((item): item is string => item !== undefined));

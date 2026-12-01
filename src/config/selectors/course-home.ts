@@ -1,6 +1,17 @@
 /**
  * Course home (the learning MFE's course outline tab).
  */
+/**
+ * The course's tab bar, whichever frontend rendered it: the legacy learning
+ * MFE's own `#courseTabsNavigation` (every named release), or the
+ * frontend-base shell's `nav.course-tabs-navigation`, which the shell's header
+ * renders on course pages once the learning app is part of the site (`main`
+ * from `@openedx/frontend-app-learning` 1.0.0-alpha.1). The shell links its
+ * own site's tabs by route (`/learning/course/<key>/dates`), so tabs are
+ * matched by how their `href` ends.
+ */
+export const COURSE_TAB_BAR = ':is(#courseTabsNavigation, nav.course-tabs-navigation)';
+
 export const COURSE_HOME_SELECTORS = {
   /** One collapsible section in the outline. `aria-expanded` carries its state. */
   sectionTrigger: '.collapsible-trigger[aria-expanded]',
@@ -54,14 +65,14 @@ export const COURSE_HOME_SELECTORS = {
    * The course's tabs — "Course", "Progress", "Dates", "Discussion", "Wiki" —
    * read by the URL each tab links to.
    */
-  courseTab: '#courseTabsNavigation a.nav-link[href]',
+  courseTab: `${COURSE_TAB_BAR} a.nav-link[href]`,
   /**
    * The "Instructor" tab, shown to course staff and global staff: it links to
    * the instructor dashboard for this course, under the dashboard's mount path
    * ({@link mfeMountPath}).
    */
   instructorTab: (courseKey: string, dashboardPath = '/instructor-dashboard') =>
-    `#courseTabsNavigation a.nav-link[href$="${dashboardPath}/${courseKey}"]`,
+    `${COURSE_TAB_BAR} a.nav-link[href$="${dashboardPath}/${courseKey}"]`,
 } as const;
 
 /**

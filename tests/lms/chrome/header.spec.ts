@@ -81,7 +81,14 @@ test.describe('Site header', () => {
         await courseOutlinePage.dismissTourDialog();
         const { generation, chrome } = await chromeCase.read();
 
-        const menu = expectedUserMenu(generation, chrome, identity.username);
+        // On a course page the shell's menu carries the learning app's
+        // dashboard item, pointing where the shell's own dashboard route does.
+        const [shellCourseDashboardUrl] = await siteHeader.hrefs(
+          siteHeader.dashboardLink(generation),
+        );
+        const menu = expectedUserMenu(generation, chrome, identity.username, {
+          shellCourseDashboardUrl,
+        });
         expect(linkTargets(await siteHeader.openUserMenu())).toEqual(menu);
 
         // Sign out is the menu's last item; it ends the session.
@@ -112,8 +119,11 @@ test.describe('Site header', () => {
         await expect(siteHeader.courseLockup).toContainText(courseDetail.number);
         await expect(siteHeader.courseLockup).toContainText(courseDetail.name);
 
+        const [shellCourseDashboardUrl] = await siteHeader.hrefs(
+          siteHeader.dashboardLink(generation),
+        );
         expect(linkTargets(await siteHeader.openUserMenu())).toEqual(
-          expectedUserMenu(generation, chrome, identity.username),
+          expectedUserMenu(generation, chrome, identity.username, { shellCourseDashboardUrl }),
         );
         await siteHeader.userMenuTrigger.press('Escape');
 
