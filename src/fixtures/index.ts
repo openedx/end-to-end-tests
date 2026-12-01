@@ -71,6 +71,7 @@ import { BulkEmailPage } from '../pages/lms/communications/bulk-email.page';
 import { InstructorDataDownloadsPage } from '../pages/lms/instructor/data-downloads.page';
 import { InstructorCertificatesPage } from '../pages/lms/instructor/certificates.page';
 import {
+  assignRoleOnceDefined,
   authorLibrary,
   disableAuthzForCourse,
   enableAuthzForCourse,
@@ -115,7 +116,6 @@ import { isDeadAdminSessionError, signInAdminSession } from './admin-session';
 import {
   ApiError,
   GENERAL_TOPIC_ID,
-  assignRole,
   authorStaffGradedOra,
   buildSection,
   listSpecialExams,
@@ -3474,19 +3474,43 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
               note: `${note} preflight`,
             });
           }
-          await enableAuthzForCourse(session, config, course.courseKey, {
+          const enabled = await enableAuthzForCourse(session, config, course.courseKey, {
             mode: authzMigrationMode.mode,
             note,
           });
-          if (authzMigrationMode.mode === 'manual') {
-            // Nothing migrated the legacy team, and a flag-on course with no authz
-            // roles refuses everyone — including the author who created it. Grant
-            // the role the author's legacy `instructor` row would have become.
-            await assignRole(session, config, {
-              role: 'course_admin',
-              scopes: [course.courseKey],
-              users: [workerAuthor.identity.username],
-            });
+          try {
+            if (!enabled.enabled) {
+              throw new Error(
+                `AuthZ course authoring is still off for ${course.courseKey} after its ` +
+                  'override was saved: the flag state document never listed the course as on.',
+              );
+            }
+            if (authzMigrationMode.mode === 'manual') {
+              // Nothing migrated the legacy team, and a flag-on course with no authz
+              // roles refuses everyone — including the author who created it. Grant
+              // the role the author's legacy `instructor` row would have become.
+              // Retried while the API answers that the role is not defined, which is
+              // one server process holding an empty policy (`RBAC-019`).
+              await assignRoleOnceDefined(session, config, {
+                role: 'course_admin',
+                scopes: [course.courseKey],
+                users: [workerAuthor.identity.username],
+              });
+            }
+          } catch (error) {
+            // The course is flag-on with no authz roles, so its own author cannot
+            // edit it, and a retry in this slot would fail on that instead of on
+            // the cause. Put it back on legacy roles before reporting. Best-effort:
+            // the setup failure is the one to surface.
+            try {
+              await disableAuthzForCourse(session, config, course.courseKey, {
+                mode: authzMigrationMode.mode,
+                note: `${note} failed setup`,
+              });
+            } catch {
+              // The preflight clear of the next attempt in this slot covers it.
+            }
+            throw error;
           }
         });
 
