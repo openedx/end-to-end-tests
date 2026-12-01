@@ -9,7 +9,13 @@
  *
  *   node scripts/publish-btr-sheet.mts --release verawood --sheet <url> \
  *     [--from test-results/btr-run.json] [--update-latest true|false] \
- *     [--environment <github-environment>] [--coverage-gaps docs/coverage_gaps.md]
+ *     [--environment <github-environment>] [--coverage-gaps docs/coverage_gaps.md] \
+ *     [--test-plan .ci/btr-test-plan/<plan>.json]
+ *
+ * `Export`'s plan-hash column comes from the release's locked test plan: the
+ * file `--test-plan` names, or else `.ci/btr-test-plan/<plan>.json`, where
+ * `<plan>` is the release's `testPlan` in `.ci/openedx-releases.json` or the
+ * release's own name.
  *
  * Credentials come from the environment only, never from an argument: a
  * service-account JSON key in `BTR_SHEET_CREDENTIALS` (in CI, the secret of that
@@ -28,6 +34,7 @@ import { parseArgs } from 'node:util';
 import type { BtrRun } from '../src/reporting/btr-run.ts';
 
 import { parseCoverageGaps, type CoverageGaps } from './btr-sheet/coverage-gaps.mts';
+import type { TestPlanLock } from './btr-sheet/drift.mts';
 import {
   SheetsClient,
   mintAccessToken,
@@ -112,6 +119,39 @@ function loadCoverageGaps(path: string, run: BtrRun): CoverageGaps | undefined {
   return gaps;
 }
 
+/** Where the release's locked test plan would be, going by `.ci/openedx-releases.json`. */
+function defaultTestPlanPath(release: string): string {
+  let plan = release;
+  try {
+    const releases = JSON.parse(readFileSync('.ci/openedx-releases.json', 'utf8')) as Record<
+      string,
+      { testPlan?: string } | undefined
+    >;
+    plan = releases[release]?.testPlan ?? release;
+  } catch {
+    // No release table (an external checkout layout): go by the release's name.
+  }
+  return `.ci/btr-test-plan/${plan}.json`;
+}
+
+/**
+ * Each case's hash in the locked test plan, or `undefined` when the release
+ * has none. Never fatal: results are worth publishing without the column.
+ */
+function loadPlanHashes(path: string): ReadonlyMap<string, string> | undefined {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {
+    console.log(
+      `::notice::No locked test plan at '${path}'; Export's plan-hash column is left empty.`,
+    );
+    return undefined;
+  }
+  const lock = JSON.parse(text) as TestPlanLock;
+  return new Map(Object.entries(lock.cases).map(([testId, locked]) => [testId, locked.hash]));
+}
+
 async function main(): Promise<void> {
   const { values: args } = parseArgs({
     options: {
@@ -121,6 +161,7 @@ async function main(): Promise<void> {
       'update-latest': { type: 'string', default: 'true' },
       environment: { type: 'string', default: '' },
       'coverage-gaps': { type: 'string', default: 'docs/coverage_gaps.md' },
+      'test-plan': { type: 'string' },
     },
   });
   if (!args.release) fail('--release is required (e.g. --release verawood).');
@@ -151,6 +192,9 @@ async function main(): Promise<void> {
   const ctx = { release, environment: args.environment || undefined };
   // Only a run that replaces `Latest` rewrites `Export`, so only it needs the table.
   const gaps = updateLatest ? loadCoverageGaps(args['coverage-gaps'], run) : undefined;
+  const planHashes = updateLatest
+    ? loadPlanHashes(args['test-plan'] ?? defaultTestPlanPath(release))
+    : undefined;
 
   const key = parseServiceAccountKey(credentials);
   const token = await mintAccessToken(key);
@@ -183,6 +227,7 @@ async function main(): Promise<void> {
       ctx,
       updateLatest,
       gaps,
+      planHashes,
       now: new Date().toISOString(),
       publisher: PUBLISHER,
     });

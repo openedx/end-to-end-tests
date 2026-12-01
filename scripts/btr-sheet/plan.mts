@@ -94,6 +94,8 @@ export interface PlanInput {
   readonly publisher: string;
   /** The manual-check table from `docs/coverage_gaps.md`; without it `Export` goes by the run alone. */
   readonly gaps?: CoverageGaps;
+  /** Each case's hash in the release's locked test plan; without it `Export`'s hash column is empty. */
+  readonly planHashes?: ReadonlyMap<string, string>;
 }
 
 /** Thrown when publishing must stop before any write. */
@@ -325,7 +327,7 @@ export function planPublish(input: PlanInput): PublishPlan {
     clear.push(`'${LATEST_TAB}'`);
     writes.push({ range: rangeFor(LATEST_TAB, grid), values: grid });
     // `Export` follows `Latest`: only a complete, unfiltered default-branch run feeds it.
-    const exported = renderExport(run, ctx, input.gaps);
+    const exported = renderExport(run, ctx, input.gaps, input.planHashes);
     clear.push(`'${EXPORT_TAB}'`);
     writes.push({ range: rangeFor(EXPORT_TAB, exported), values: exported });
   }
