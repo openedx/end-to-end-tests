@@ -75,6 +75,7 @@ export {
   competencyImportFile,
   competencyScrollTreeImportFile,
   competencyTreeImportFile,
+  clearObjectTagsBestEffort,
   deleteTaxonomiesBestEffort,
   deleteTaxonomiesNamed,
   downloadText,
