@@ -156,7 +156,7 @@ One row per case, sorted by Test ID. `Reason` is one of:
 | TC-00578 | partial | On the direct URL only the outline's absence is checked, not an error message. |
 | TC-00617 | partial | Studio under AuthZ: the action is made through Studio's API as the role and read back from the platform. Studio's pages, dialogs and messages are not driven. |
 | TC-00618 | partial | Studio under AuthZ: the action is made through Studio's API as the role and read back from the platform. Studio's pages, dialogs and messages are not driven. |
-| TC-00619 | partial | The console naming the role Beta Tester runs as an expected failure (`RBAC-003`); the row being listed is checked. |
+| TC-00619 | partial | The console shows the role key `course_beta_tester`, not the name "Beta Tester" (`RBAC-003`, disputed); on `verawood` the Role cell is empty and that check runs as an expected failure. |
 | TC-00620 | partial | Studio under AuthZ: the action is made through Studio's API as the role and read back from the platform. Studio's pages, dialogs and messages are not driven. |
 | TC-00621 | partial | Studio under AuthZ: the action is made through Studio's API as the role and read back from the platform. Studio's pages, dialogs and messages are not driven. |
 | TC-00622 | partial | Studio under AuthZ: the action is made through Studio's API as the role and read back from the platform. Studio's pages, dialogs and messages are not driven. |

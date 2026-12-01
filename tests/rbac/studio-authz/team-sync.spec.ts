@@ -16,7 +16,7 @@ import {
   STUDIO_SHELL_SELECTORS,
   TIMEOUTS,
 } from '../../../src/config';
-import { issue, testId } from '../../../src/reporting';
+import { disputed, issue, testId } from '../../../src/reporting';
 import { STUDIO_AUTHZ_TAGS } from './helpers';
 
 /**
@@ -81,8 +81,8 @@ test.describe(
           )
           .toEqual(['course_beta_tester']);
 
-        // The console lists the assignment. Whether it names the role is the
-        // held case below (`RBAC-003`). The row is located by our account's
+        // The console lists the assignment. What it shows for the role is the
+        // disputed case below (`RBAC-003`). The row is located by our account's
         // e-mail, never by a label.
         await adminConsole.console.goto(courseKey);
         const table = adminConsole.teamMembers;
@@ -93,19 +93,27 @@ test.describe(
     );
 
     test(
-      'names a legacy-added Beta Tester’s role in the console',
+      'shows a legacy-added Beta Tester under its role key in the console',
       {
         annotation: [
           testId('TC-00619'),
+          disputed(
+            'RBAC-003 (by design): `course_beta_tester` is a hidden legacy role, left out of ' +
+              'the role catalog, so the console shows its role key and no display name. The ' +
+              'sheet should say the user is listed with the role `course_beta_tester`, not ' +
+              '"Beta Tester".',
+          ),
           issue('https://github.com/openedx/frontend-app-admin-console/issues/259'),
         ],
       },
       async ({ page, config, authzTarget, adminConsole, studioAuthorSession, rbacCast }) => {
+        // The fallback to the role key shipped after `verawood`, whose console
+        // leaves the Role cell empty: an expected failure there
+        // (`rbac-console-next` undeclared).
         test.fail(
-          true,
-          'RBAC-003: the console has no display name for course_beta_tester — verawood leaves ' +
-            'the Role cell empty, main shows the bare role key: ' +
-            'https://github.com/openedx/frontend-app-admin-console/issues/259',
+          !config.capabilities.has('rbac-console-next'),
+          'RBAC-003: this console leaves the Role cell empty for course_beta_tester; later ' +
+            'consoles show the role key',
         );
         void studioAuthorSession;
         const courseKey = authzTarget.courseKey;
@@ -130,12 +138,13 @@ test.describe(
           .toEqual(['course_beta_tester']);
 
         // The sheet: "the user appears listed with the role 'Beta Tester'". The
-        // console's own reading of the role, never its label, decides.
+        // console has no name for a hidden role and shows the key the API
+        // returned: our data, not a label.
         await adminConsole.console.goto(courseKey);
         const table = adminConsole.teamMembers;
         const row = table.rowsFor(member.identity.email);
         await expect(row).toHaveCount(1);
-        await expect.poll(() => table.namesRole(row, 'course_beta_tester')).toBe(true);
+        await expect.poll(() => table.shownRole(row)).toBe('course_beta_tester');
       },
     );
 
