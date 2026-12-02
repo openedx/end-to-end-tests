@@ -99,7 +99,7 @@ export {
   type NotificationWait,
 } from './notifications';
 export { linkIn, linkingTo, waitForMail } from './mail';
-export { waitForLearnerTopic } from './discussions';
+export { discussionsSidebarDefect, waitForLearnerTopic } from './discussions';
 export {
   KNOWN_CHROME_DEFECTS,
   anonymousHeaderExpectation,
