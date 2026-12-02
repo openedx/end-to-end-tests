@@ -38,6 +38,7 @@ measured, and issues are opened by hand from them.
 | `RBAC-008`  | `openedx/frontend-app-admin-console`                     | **filed** - [frontend-app-admin-console#260](https://github.com/openedx/frontend-app-admin-console/issues/260) (tracked here as [#139](https://github.com/openedx/end-to-end-tests/issues/139)), regression on `main`; TC-00442 gated on `rbac-error-view-action` |
 | `RBAC-009`  | `openedx/frontend-app-admin-console`                     | **resolved — does not reproduce on `main`** (2026-10-13); a11y residue split out as `RBAC-018`; TC-00569's scroll case rewritten for the new layout (2026-11-23) |
 | `RBAC-018`  | `openedx/frontend-app-admin-console` (matrix row labels are not row headers) | open, not asserted — found while re-checking `RBAC-009` |
+| `RBAC-019`  | `openedx/frontend-app-admin-console` (Roles and Permissions tab lists roles; the matrix moved to each role's Comparison tab) | open — a redesign, not a defect; runtime `test.fail` on all four TC-00569 tests where the tab shows the roles list (`PermissionsMatrix.replacedByRolesList`), until they are rewritten for the role page |
 | `RBAC-010`  | BTR test plan (TC-00573 draft clause)                    | **resolved** — by design: `view_library` serves drafts to every role; [wg#618](https://github.com/openedx/wg-build-test-release/issues/618) (tracked here as [#120](https://github.com/openedx/end-to-end-tests/issues/120)), `disputed` sibling on TC-00573 |
 | `RBAC-011`  | `openedx/frontend-app-authoring`                         | **filed** - [frontend-app-authoring#3310](https://github.com/openedx/frontend-app-authoring/issues/3310) (tracked here as [#132](https://github.com/openedx/end-to-end-tests/issues/132)), asserted as a 403 on the offered action (TC-00572) |
 | `RBAC-012`  | sheet vs platform (`openedx-authz` roles)                | open, platform's model asserted on TC-00571                                    |
@@ -2001,6 +2002,39 @@ table layout, which is part of why making it sticky is awkward.
 **Coverage impact:** open, not asserted. Upstream ask (structural): render the
 label cell as `<th scope="row">` (layout inside it with an inner wrapper), and
 the group rows' labels as headers too (`<th scope="rowgroup" colspan=…>`).
+
+### `RBAC-019` — the Roles and Permissions tab lists roles, and the matrix moved to each role's page
+
+**Where:** `openedx/frontend-app-admin-console` from `898c7c0` ("list roles
+from the catalog in the new roles and permissions table", 2026-11-24). Tutor
+`main` since `overhangio/tutor-mfe` `1f7b3dc` moved the site lockfile from
+1.0.0-alpha.13 to 1.0.0-alpha.16. `verawood` is unaffected.
+
+**What happens:** the console's Roles and Permissions tab shows a table of
+roles (name, type of resource, members, permissions granted, last updated,
+row actions) where it showed the permission matrix. In 1.0.0-alpha.16 the
+matrix component is still in the package but nothing renders it, and the row's
+view action does nothing. Upstream has since put it back, elsewhere: the view
+action opens a role page at `/role/<roleId>` (#294, in 1.0.0-alpha.17), and
+that page's Comparison tab renders the matrix fixed to the role's own scope
+type, without the Courses / Libraries switch
+([#296](https://github.com/openedx/frontend-app-admin-console/pull/296),
+merged 2026-12-02, not yet in a published package).
+
+**Not a defect:** this is the console's new design. TC-00569's wording (a
+matrix on the tab, in a Courses half and a Libraries half) describes the old
+one and wants rewording.
+
+**Coverage impact:** open. Measured in CI on `main` (runs 46720856827 and
+46744672739, 2026-12-01): all four TC-00569 tests fail waiting for
+`table.permission-table` on the tab. They are marked expected failures where
+the tab renders the roles list (`PermissionsMatrix.replacedByRolesList`, keyed
+to what rendered, so `verawood` still runs them for real), and
+`PermissionsMatrix.open` throws at once there instead of waiting out the
+matrix. The marker does not lift itself: the tab keeps the roles list, so the
+tests stay expected failures until the page object reaches the matrix through
+a role's Comparison tab — one course role and one library role in place of
+the switch — once a package with #296 is in tutor-mfe's site lockfile.
 
 ### `RBAC-010` — a `library_user` sees draft content
 
