@@ -108,6 +108,7 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `STUDIO-011` | `openedx/frontend-app-authoring` (`verawood`: an outline rename is saved twice) | open, no `fixme` — fixed on `master`; `rename()` in `course-outline.page.ts` retries opening the next field |
 | `STUDIO-012` | `openedx/frontend-app-authoring` (TinyMCE 8 editor iframe has no title in Chromium) | open, no `fixme` — `frame-title` baselined on the `studio-schedule-details` scan only |
 | `STUDIO-013` | `openedx/openedx-platform` (`cms` unit iframe: a component's three-dot menu is intermittently clipped, its items unclickable) | open, declarative `fixme` + `knownGap` on TC-00222's menu-copy test; the paste test stages the copy through the API |
+| `STUDIO-014` | `openedx/frontend-app-authoring` (unit page: a component's access dialog, opened again after a save, does not show the saved restriction) | **filed** - [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407), `test.fail` + `knownGap` in `tests/studio/unit/access-and-links.spec.ts`; the save itself is asserted green beside it |
 | `PLAT-010`  | `openedx/edx-platform` (`content_staging` clipboard save)     | **filed** - [#39118](https://github.com/openedx/openedx-platform/issues/39118), fix PR [#39244](https://github.com/openedx/openedx-platform/pull/39244) open, no `fixme` — worked around in `copyToClipboard` (a 500 is re-issued)
 | `PLAT-011`  | `openedx/openedx-platform` (problem previews: MathJax renders an empty math element as an unlabelled `svg[role=img]`) | open, no `fixme` — the in-context Analytics scans cover only their panel; no other scan reaches a problem preview yet
 | `INSTR-009` | `openedx/edx-platform` + `openedx/frontend-app-instructor-dashboard` (allowance Delete: numeric id ignored, failure shown as success) | **filed** - [openedx-platform#39228](https://github.com/openedx/openedx-platform/issues/39228) and [frontend-app-instructor-dashboard#258](https://github.com/openedx/frontend-app-instructor-dashboard/issues/258) (tracked here as [#135](https://github.com/openedx/end-to-end-tests/issues/135)), `test.fail` on TC-00541's delete test
@@ -126,6 +127,8 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `ASPECTS-008` | `openedx/tutor-contrib-aspects` (dashboard assets: "Clear all" empties the preselected course filter) | open, no `fixme` — TC-00544 clears only the learner filter, as the sheet asks
 | `ASPECTS-009` | `openedx/frontend-plugin-aspects` 3.0.1 on authoring `master`: the outline cards' Analytics buttons show the course | open, gated — TC-00314's card case needs `analytics-in-context-cards`, declared where it works
 | `ORA-001` | `openedx/frontend-app-ora-grading` (the submissions list's icon link to the ORA is unnamed) | open, not filed, no `fixme` - `link-name` on the `ora-grading-list` scan, tolerated by the global baseline's `BASE-001` entry
+| `PLAT-012`  | `openedx/edx-platform` + `openedx/xblock-lti-consumer` (course-level LTI configurations collide on an empty block location) | **filed** - [xblock-lti-consumer#765](https://github.com/openedx/xblock-lti-consumer/issues/765), `fixme` on the Live save case in `tests/studio/pages-resources/live-settings.spec.ts`; the discussions provider-change case stops at the confirmation
+| `AUTH-008`  | `openedx/frontend-app-authoring` (Live dialog renders an empty form when its configuration read fails) | open, fixed by [frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400); `test.fail` in `tests/studio/pages-resources/live-settings.spec.ts`
 
 ---
 
@@ -621,6 +624,30 @@ inside the iframe. The Edit button, outside the menu, always works.
 Upstream ask: keep `base.js`'s generic dropdown handler off the xblock action
 menus (or have `showXBlockActionsMenu` run regardless), so opening the menu
 always resizes the iframe.
+
+### `STUDIO-014` — a component's access dialog, opened again after a save, does not show the saved restriction
+
+**Where:** the authoring MFE's unit page, a component's three-dot menu in the
+unit iframe → "Manage Access" (the MFE's `ConfigureModal`). Measured on the
+Tutor `main` local stack against `frontend-app-authoring` `master`,
+2026-12-03.
+
+**What happens:** restricting a component to a content group and saving
+works (the component's `group_access` is written). Opening "Manage Access" on
+the same component again, without a reload, shows the restriction select at
+its default and no group checkboxes, instead of the restriction just saved
+(3 of 3 runs). The probable mechanism, from the MFE source: the dialog is
+prefilled from the unit's child list in the page state
+(`xblock-container-iframe/index.tsx`, `handleManageXBlockAccess`), and after
+the save `useConfigureUnitWithPageUpdates` re-reads the vertical data and the
+container children for the id it was given, which here is the component's,
+not the unit's, so the unit's child list is not refreshed.
+
+**Coverage impact:** filed as [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407). `test.fail` + `knownGap` on "after a
+component's access changes, the dialog opened again starts from the change";
+"restricts a component to a content group from its menu" asserts the save.
+Upstream ask: refresh the unit's data (not the component's) after a component's
+access is saved.
 
 ### `PLAT-007` — the Blocks API returns 500 to a learner enrolled in a course that has not started
 
@@ -2602,6 +2629,49 @@ but no sandbox that can start, so a Python-graded problem (TC-00203) answers wit
 no grade. Scoring one needs a working sandbox, which the extended profile gets
 from `tutor-contrib-codejail` on `verawood`. That plugin stops at the Tutor 22
 line, so `main` has no build of it yet.
+
+## Pages & Resources findings (Redux-removal coverage, 2026-12-03)
+
+### `PLAT-012` — only one course-level LTI configuration can be saved per installation
+
+**Where:** Studio's Live configuration API (`POST /api/course_live/course/<key>/`)
+and course apps API (`PATCH /api/course_apps/v1/apps/<key>` with `live`), and an
+LTI discussion provider's configuration; Tutor `main` (2026-12-03).
+
+**What happens:** a course-level LTI configuration (Live, an LTI discussion
+provider) has no block, so its `LtiConfiguration.location` is stored as an empty
+string, and the installed `lti_consumer` has a unique index on that column. The
+first such configuration saved on an installation succeeds; every later one
+answers 500 with `IntegrityError (1062, "Duplicate entry '' for key
+'lti_consumer_lticonfiguration.lti_consumer_lticonfiguration_location_…_uniq'")`.
+In the authoring MFE that reads as "We couldn't apply your changes" in the Live
+dialog, whatever the author entered.
+
+**Expected:** each course can save its own Live (or LTI discussion)
+configuration; a configuration with no block stores no location (`NULL`), which
+a unique index allows any number of.
+
+**Coverage impact:** filed as [xblock-lti-consumer#765](https://github.com/openedx/xblock-lti-consumer/issues/765). The Live save case is a `fixme` with this
+id. The discussion provider-change case asks for, and cancels, the confirmation
+but never confirms, since the save would hit the same index.
+
+### `AUTH-008` — the Live dialog shows an empty form when its configuration cannot be read
+
+**Where:** Pages & Resources → Live (`…/pages-and-resources/live/settings`),
+authoring MFE `master` (2026-12-03).
+
+**What happens:** when `GET /api/course_live/course/<key>/` fails with a server
+error, the dialog ignores the failure and renders the provider boxes and an
+empty form. Saving it would write empty values over the course's configuration.
+(A 403 does the same.)
+
+**Expected:** the connection-error alert in place of the form, as the other
+app dialogs do.
+
+**Coverage impact:** open, fixed by frontend-app-authoring#3400 (the Redux
+removal passes the read's error state to the dialog). `test.fail` in
+`live-settings.spec.ts`, which intercepts that one read under ADR-0003; it
+passes unexpectedly once the fix is in, which is the signal to drop the marker.
 
 ## Sheet disputes (2026-11-08)
 

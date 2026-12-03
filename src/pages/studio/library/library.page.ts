@@ -473,6 +473,17 @@ export class LibraryPage {
     return menu;
   }
 
+  /**
+   * Component card menu → "Edit" (first item), waiting for the editor dialog. The
+   * way to reach a component's editor without a card click, which on some
+   * targets leaves the sidebar on the library's own info.
+   */
+  async editCard(title: string): Promise<void> {
+    await this.openCardMenu(title);
+    await this.page.locator(this.s.openMenuItem).nth(this.s.componentMenu.edit).click();
+    await this.editorDialog.waitFor({ timeout: TIMEOUTS.navigation });
+  }
+
   /** Card menu → "Copy to clipboard" (second item), waiting for the content-staging write. */
   async copyCardToClipboard(title: string): Promise<Response> {
     await this.openCardMenu(title);
