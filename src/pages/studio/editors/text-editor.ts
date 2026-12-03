@@ -1,8 +1,9 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Response } from '@playwright/test';
 
-import { STUDIO_EDITOR_SELECTORS, TIMEOUTS, type AppConfig } from '../../../config';
+import { STUDIO_EDITOR_SELECTORS, TIMEOUTS } from '../../../config';
 import { XBLOCK_PATH } from '../../../api';
 import { waitForWrite } from '../wait-for-write';
+import { StudioBlockEditor } from './block-editor';
 
 /**
  * The text (TinyMCE) component editor the MFE opens after the "Text"
@@ -12,15 +13,11 @@ import { waitForWrite } from '../wait-for-write';
  * with TinyMCE's default keyboard shortcuts — bold, italic, underline, headings —
  * whose markup lands in the saved OLX (measured; the alignment shortcuts do
  * nothing in this editor) — the spec asserts on that HTML, never on the toolbar.
+ *
+ * The title, Cancel and its prompt come from {@link StudioBlockEditor}.
  */
-export class StudioTextEditor {
+export class StudioTextEditor extends StudioBlockEditor {
   private readonly s = STUDIO_EDITOR_SELECTORS;
-  constructor(
-    private readonly page: Page,
-    private readonly config: AppConfig,
-  ) {
-    void this.config;
-  }
 
   /**
    * Picks the text-component template (e.g. `html` for the rich-text editor),
@@ -125,37 +122,87 @@ export class StudioTextEditor {
     await this.page.keyboard.press('Enter');
   }
 
-  /** The editor dialog itself. */
-  get dialog(): Locator {
-    return this.page.locator(this.s.editorDialog);
-  }
-
   /** The editable body, for reading back what the editor holds. */
   get content(): Locator {
     return this.body();
   }
 
-  /** The "Exit the editor?" prompt the editor's Cancel raises. */
-  get exitPrompt(): Locator {
-    return this.page.locator(this.s.exitPrompt);
+  /** The rich-text (TinyMCE) field's frame — absent while the raw HTML editor shows. */
+  get richTextFrame(): Locator {
+    return this.page.locator(this.s.tinyMceFrame);
   }
 
-  /** Clicks the editor's Cancel, which asks before discarding. */
-  async cancel(): Promise<void> {
-    await this.page.locator(this.s.editorCancel).click();
-    await this.exitPrompt.waitFor();
+  // --- image gallery -------------------------------------------------------
+
+  /** The image gallery the toolbar's image button opens. */
+  get imageGallery(): Locator {
+    return this.page.locator(this.bs.imageGallery);
   }
 
-  /** Answers the exit prompt with "Keep Editing". */
-  async keepEditing(): Promise<void> {
-    await this.page.locator(this.s.exitPromptKeepEditing).click();
-    await this.exitPrompt.waitFor({ state: 'hidden' });
+  /** A gallery card, by the course asset's key. */
+  imageGalleryCard(assetId: string): Locator {
+    return this.page.locator(this.bs.imageGalleryCard(assetId));
   }
 
-  /** Answers the exit prompt with "Discard Changes and Exit", closing the editor. */
-  async discard(): Promise<void> {
-    await this.page.locator(this.s.exitPromptDiscard).click();
-    await this.dialog.waitFor({ state: 'hidden' });
+  /** The asset keys of the cards the gallery lists (its radios' values). */
+  async imageGalleryAssetIds(): Promise<string[]> {
+    return this.page
+      .locator(this.bs.imageGalleryRadio)
+      .evaluateAll((radios) => radios.map((radio) => (radio as HTMLInputElement).value));
+  }
+
+  /**
+   * Opens the image gallery from the toolbar. The editor fetched the course's
+   * images when it opened (`GET /assets/<course>/?asset_type=Images`), so the
+   * spec waits for the cards it expects with a retrying assertion.
+   */
+  async openImageGallery(): Promise<void> {
+    await this.toolbar('imageuploadbutton');
+    await this.imageGallery.waitFor();
+  }
+
+  /** Picks a listed image and moves on to its settings ("Next"). */
+  async pickImage(assetId: string): Promise<void> {
+    await this.imageGalleryCard(assetId).click();
+    await this.page.locator(this.bs.imageGalleryNext).click();
+    await this.page.locator(this.bs.imageSettings).waitFor();
+  }
+
+  /**
+   * Uploads a new image from the gallery ("Upload a new image"), waiting for the
+   * course asset upload (`POST /assets/<course>/`) and for the settings step it
+   * moves on to. Returns the upload.
+   */
+  async uploadImageFromGallery(file: { name: string; buffer: Buffer }): Promise<Response> {
+    const input = this.page.locator(this.bs.imageGalleryUpload);
+    await input.waitFor({ state: 'attached' });
+    const response = await waitForWrite(
+      this.page,
+      { method: 'POST', urlIncludes: '/assets/', timeout: TIMEOUTS.contentWrite },
+      () => input.setInputFiles({ ...file, mimeType: 'image/png' }),
+    );
+    await this.page.locator(this.bs.imageSettings).waitFor();
+    return response;
+  }
+
+  /**
+   * In the image settings step: writes the alt text and inserts the image (Save).
+   * The step may open with the image marked decorative, which disables the alt
+   * text field, so that mark is cleared first.
+   */
+  async insertImage(altText: string): Promise<void> {
+    const decorative = this.page.locator(this.bs.imageDecorative);
+    if (await decorative.isChecked()) await decorative.uncheck();
+    await this.page.locator(this.bs.imageAltText).fill(altText);
+    await this.page.locator(this.bs.imageSettingsSave).click();
+    await this.page.locator(this.bs.imageSettings).waitFor({ state: 'hidden' });
+  }
+
+  // --- raw HTML editor -----------------------------------------------------
+
+  /** Replaces the raw HTML editor's whole content (a block set to the raw editor). */
+  async replaceRawHtml(html: string): Promise<void> {
+    await this.replaceCode('html', html);
   }
 
   /** Saves the editor, waiting for the `POST /xblock/<html>` carrying the content. */

@@ -14,6 +14,7 @@ import {
   STUDIO_EDITOR_SELECTORS,
   STUDIO_UNIT_PAGE_SELECTORS,
   TIMEOUTS,
+  unitComponentDisplayName,
   type AppConfig,
 } from '../../config';
 import { ApiError, CLIPBOARD_PATH, XBLOCK_PATH, studioOrigin } from '../../api';
@@ -336,6 +337,13 @@ export class StudioUnitPage {
       .locator(`div.xblock[data-usage-id="${usageKey}"]`);
   }
 
+  /** A component's display name in its iframe header, by its usage key. */
+  componentDisplayName(usageKey: string): Locator {
+    return this.page
+      .frameLocator(this.s.componentIframe)
+      .locator(unitComponentDisplayName(usageKey));
+  }
+
   /**
    * Selects a component card inside the unit's iframe by clicking its header —
    * the Verawood interaction that shows the component's Info in the unit-page
@@ -531,6 +539,92 @@ export class StudioUnitPage {
       });
     }
     return this.createdBlockKey(`a duplicate of ${usageKey}`, () => item.click());
+  }
+
+  // --- Unit tabs, title and breadcrumbs -------------------------------------
+
+  /** A sibling unit's tab above the unit: its `href` carries the key, its `title` the unit's name. */
+  unitTab(unitUsageKey: string): Locator {
+    return this.page.locator(`${this.s.unitTab}[href*="${unitUsageKey}"]`);
+  }
+
+  /** Clicks a sibling unit's tab — an in-app route — and waits for that unit's page. */
+  async openUnitTab(unitUsageKey: string): Promise<void> {
+    await this.unitTab(unitUsageKey).click();
+    await this.page.waitForURL((u) => u.pathname.includes(`/container/${unitUsageKey}`));
+    await this.header.waitFor();
+  }
+
+  /**
+   * Renames the unit from its title: the title's edit button, the new name, and
+   * Enter, waiting for the write to the unit (`PATCH /xblock/<unit>`).
+   */
+  async renameUnit(unitUsageKey: string, name: string): Promise<Response> {
+    // The edit button shows while the title is hovered.
+    await this.header.hover();
+    await this.page.locator(this.s.unitTitleEditButton).click();
+    const input = this.page.locator(this.s.unitTitleInput);
+    await input.fill(name);
+    return waitForWrite(
+      this.page,
+      {
+        method: ['POST', 'PATCH'],
+        urlIncludes: `${XBLOCK_PATH}${unitUsageKey}`,
+        timeout: TIMEOUTS.studioSettingsSave,
+      },
+      () => input.press('Enter'),
+    );
+  }
+
+  /** The status bar under the unit's title (publish badges, group access, discussions). */
+  get statusBar(): Locator {
+    return this.page.locator(this.s.statusBar);
+  }
+
+  /**
+   * Restricts the unit to `groupId` of the group configuration named
+   * `configurationName` (the test's own) from the Info sidebar's Settings tab,
+   * and saves, waiting for the write to the unit (`POST /xblock/<unit>`).
+   */
+  async restrictUnitAccess(
+    unitUsageKey: string,
+    configurationName: string,
+    groupId: number,
+  ): Promise<Response> {
+    await this.openSettings();
+    await this.page.locator(this.s.groupTypeSelect).selectOption({ label: configurationName });
+    await this.page.locator(this.s.settingsGroupCheckbox(groupId)).check();
+    return waitForWrite(
+      this.page,
+      {
+        method: ['POST', 'PATCH'],
+        urlIncludes: `${XBLOCK_PATH}${unitUsageKey}`,
+        timeout: TIMEOUTS.studioSettingsSave,
+      },
+      () => this.page.locator(this.s.settingsAccessSaveButton).click(),
+    );
+  }
+
+  /** The sidebar's "Discard changes" (present while a published unit has unpublished changes). */
+  get discardChangesButton(): Locator {
+    return this.page.locator(this.s.discardChangesButton);
+  }
+
+  /**
+   * Discards the unit's unpublished changes: "Discard changes", then the
+   * confirmation's own, waiting for the write it fires (`discard_changes`).
+   */
+  async discardChanges(): Promise<Response> {
+    await this.discardChangesButton.click();
+    return waitForWrite(
+      this.page,
+      {
+        method: ['POST', 'PATCH'],
+        urlIncludes: `${XBLOCK_PATH}block-v1:`,
+        timeout: TIMEOUTS.studioSettingsSave,
+      },
+      () => this.page.locator(this.s.discardConfirmButton).click(),
+    );
   }
 
   /**
