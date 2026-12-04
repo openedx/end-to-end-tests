@@ -11,7 +11,7 @@ import {
 } from '../../../src/api';
 import { TIMEOUTS, type AppConfig } from '../../../src/config';
 import { expect, test } from '../../../src/fixtures';
-import { knownGap } from '../../../src/reporting';
+import { issue } from '../../../src/reporting';
 import { UnitComponentMenu } from '../../../src/pages/studio/unit-component-menu.block';
 
 /**
@@ -60,19 +60,15 @@ test.describe(
       });
     });
 
+    // Gated on `component-access-reopen`: on `master` the dialog opened again
+    // shows no restriction (`STUDIO-014`), so `main` leaves it undeclared.
     test(
       'after a component’s access changes, the dialog opened again starts from the change',
       {
-        annotation: knownGap(
-          'STUDIO-014: after Manage Access is saved on a component, the dialog opened again ' +
-            'shows no restriction (the unit page does not refresh the data that prefills it)',
-        ),
+        tag: '@component-access-reopen',
+        annotation: issue('https://github.com/openedx/frontend-app-authoring/issues/3407'),
       },
       async ({ page, config, studioUnitPage, authoringCourse, studioAuthorSession }) => {
-        test.fail(
-          true,
-          'STUDIO-014: the reopened access dialog does not show the saved restriction',
-        );
         void studioAuthorSession;
         const { unit, component, groups } = await componentWithGroups(
           page.request,
@@ -90,8 +86,7 @@ test.describe(
         await expect(menu.accessDialog).toBeHidden();
 
         // The page is still this unit's, and the dialog, opened again, starts
-        // from the restriction just saved (STUDIO-014: on `master` it shows the
-        // restriction select at its default and no group).
+        // from the restriction just saved.
         await expect(studioUnitPage.header).toHaveText(unit.displayName);
         await menu.openAccess(component);
         await expect(menu.accessGroupCheckbox(groupA!.id)).toBeChecked();
