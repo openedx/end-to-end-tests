@@ -195,11 +195,15 @@ column order is a contract with those formulas: append, never reorder.
   reason with "Suite gap" if it has to lead with a finding. A case that failed
   only because a `test.fail()` unexpectedly passed reads `unverified`, with the
   stale-marker note.
-- **E2E Manual Check** is `yes` unless the case is `verified`, disputes nothing
-  and is not listed in the "Cases needing a manual check" table of
+- **E2E Manual Check** is `no` when the result settles the case: it is
+  `verified` or `failed`, no test of it disputes the sheet, and the case is not
+  listed in the "Cases needing a manual check" table of
   [`docs/coverage_gaps.md`](../../docs/coverage_gaps.md), which the publisher
-  reads from the checkout (`--coverage-gaps`). A missing or malformed table is
-  a `::warning::`, not a failure.
+  reads from the checkout (`--coverage-gaps`). Otherwise it is `yes`: a
+  `partial` or `unverified` case always is. A plan sheet can take a `no` row's
+  result as the case's verdict (passed or failed) without a tester; a `failed`
+  row listed in the table still asks for one. A missing or malformed table is a
+  `::warning::`, not a failure.
 - **E2E Notes** leads with that table's reason (`manual check (wording): …`),
   then the run's notes, shortened: a capability skip reads
   `not run in CI: needs <capability>`.
