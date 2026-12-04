@@ -129,6 +129,7 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `ORA-001` | `openedx/frontend-app-ora-grading` (the submissions list's icon link to the ORA is unnamed) | open, not filed, no `fixme` - `link-name` on the `ora-grading-list` scan, tolerated by the global baseline's `BASE-001` entry
 | `PLAT-012`  | `openedx/edx-platform` + `openedx/xblock-lti-consumer` (course-level LTI configurations collide on an empty block location) | **filed** - [xblock-lti-consumer#765](https://github.com/openedx/xblock-lti-consumer/issues/765), `fixme` on the Live save case in `tests/studio/pages-resources/live-settings.spec.ts`; the discussions provider-change case stops at the confirmation
 | `AUTH-008`  | `openedx/frontend-app-authoring` (Live dialog renders an empty form when its configuration read fails) | open, fixed by [frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400); `test.fail` in `tests/studio/pages-resources/live-settings.spec.ts`
+| `FILES-005` | `openedx/frontend-app-authoring` (Files page with 50 files answers a click about 14 s late on CI) | open, not filed, no `fixme` - `FilesPage.setView` waits for the click under the navigation timeout
 
 ---
 
@@ -2672,6 +2673,22 @@ app dialogs do.
 removal passes the read's error state to the dialog). `test.fail` in
 `live-settings.spec.ts`, which intercepts that one read under ADR-0003; it
 passes unexpectedly once the fix is in, which is the signal to drop the marker.
+
+### `FILES-005` - the Files page with a full page of files answers a click late
+
+**Where:** the authoring MFE's Files page (`…/assets`) on a course with 55
+files, CI `main` and `verawood` (2026-12-03 and 2026-12-04).
+
+**What happens:** the page lists 50 files at a time. Once the table shows, a
+click on the card view toggle is not answered for about 14 s on a CI runner
+(13.8 s in a passing run, over 15 s in five later attempts on both releases),
+and for about 2.5 s on a local stack. With 2 files the same click is
+immediate. Whether the wait is the list's first render or the switch to cards
+was not measured.
+
+**Coverage impact:** open, not filed, no `fixme`. `FilesPage.setView` gives the
+click the navigation timeout instead of the action one, so "lists every file
+past the first 50" (`files-consistency.spec.ts`) passes.
 
 ## Sheet disputes (2026-11-08)
 

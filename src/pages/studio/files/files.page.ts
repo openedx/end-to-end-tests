@@ -103,13 +103,17 @@ export class FilesPage {
     await this.searchInput.fill('');
   }
 
-  /** Switches to card or list view (idempotent). */
+  /**
+   * Switches to card or list view (idempotent). With a full page of 50 files
+   * the page answers the click late (`FILES-005`: about 14 s on CI), so the
+   * click waits longer than an ordinary action.
+   */
   async setView(view: 'card' | 'list'): Promise<void> {
     const button = this.page.locator(
       view === 'card' ? this.s.viewCardButton : this.s.viewListButton,
     );
     if (!(await button.evaluate((el, cls) => el.classList.contains(cls), this.s.viewActiveClass))) {
-      await button.click();
+      await button.click({ timeout: TIMEOUTS.navigation });
     }
   }
 
