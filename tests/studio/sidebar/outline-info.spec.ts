@@ -63,6 +63,30 @@ async function outlineCounts(
 }
 
 /**
+ * Asserts a content-summary reading, reopening the panel until it holds.
+ *
+ * The summary's counts come from the Studio search index, which the CMS worker
+ * fills some seconds after a write, and the panel fetches them once per page
+ * load. A page that loaded ahead of the index keeps its first counts however
+ * long its chips are re-read, so a reading that has not settled reopens the
+ * page (`reopen`) and is taken again, under the publish budget.
+ */
+async function expectSummary<T>(
+  read: () => Promise<T>,
+  expected: T,
+  reopen: () => Promise<void>,
+): Promise<void> {
+  await expect(async () => {
+    try {
+      await expect.poll(read).toEqual(expected);
+    } catch (error) {
+      await reopen();
+      throw error;
+    }
+  }).toPass({ timeout: TIMEOUTS.contentPublish });
+}
+
+/**
  * The Verawood outline Info panel: the course / section / subsection / unit
  * Details and Settings tabs, the overflow actions, and the Publish button (BTR
  * TC-00485–00489, 00493). The panel structure is asserted structurally (tabs,
@@ -114,19 +138,21 @@ test.describe(
 
         // The Details tab's content summary counts the course's sections,
         // subsections and units as the platform has them.
-        await expect
-          .poll(async () => ({
+        await expectSummary(
+          async () => ({
             shown: {
               sections: await authoringSidebar.contentSummaryCount('chapter'),
               subsections: await authoringSidebar.contentSummaryCount('sequential'),
               units: await authoringSidebar.contentSummaryCount('vertical'),
             },
             stored: await outlineCounts(page.request, config, courseKey),
-          }))
-          .toEqual({
+          }),
+          {
             shown: { sections: 1, subsections: 2, units: 3 },
             stored: { sections: 1, subsections: 2, units: 3 },
-          });
+          },
+          () => studioCourseOutlinePage.goto(courseKey),
+        );
 
         // The Settings tab lists links into the course settings pages: schedule
         // and details, grading, the course team, group configurations and
@@ -223,6 +249,15 @@ test.describe(
         });
         const stored = () => fetchXBlockOutline(page.request, config, graded.usageKey);
 
+        const openSubsectionDetails = async () => {
+          await studioCourseOutlinePage.goto(authoringCourse.courseKey);
+          await studioCourseOutlinePage.setAllExpanded(true);
+          await studioCourseOutlinePage.select(
+            studioCourseOutlinePage.subsectionTitled(graded.displayName),
+            'subsection',
+          );
+          await authoringSidebar.openTab(S.outlineItemInfoTab('info'));
+        };
         await studioCourseOutlinePage.goto(authoringCourse.courseKey);
         await studioCourseOutlinePage.waitForCourse(authoringCourse.courseKey);
         await studioCourseOutlinePage.setAllExpanded(true);
@@ -236,12 +271,14 @@ test.describe(
         // units as the platform has them.
         await expect(authoringSidebar.tab(S.outlineItemInfoTab('info'))).toBeVisible();
         await authoringSidebar.openTab(S.outlineItemInfoTab('info'));
-        await expect
-          .poll(async () => ({
+        await expectSummary(
+          async () => ({
             shown: await authoringSidebar.contentSummaryCount('vertical'),
             stored: (await stored()).child_info?.children.length,
-          }))
-          .toEqual({ shown: 2, stored: 2 });
+          }),
+          { shown: 2, stored: 2 },
+          openSubsectionDetails,
+        );
 
         // Settings: the release and due dates, the grading type and the
         // visibility are the subsection's own.
@@ -356,14 +393,23 @@ test.describe(
           await expect(authoringSidebar.tab(S.outlineUnitInfoTab('settings'))).toBeVisible();
 
           // Details counts the unit's components as the platform has them.
-          await expect
-            .poll(async () => ({
+          await expectSummary(
+            async () => ({
               shown: await authoringSidebar.contentSummaryCount('html'),
               stored: (await fetchContainerChildren(page.request, config, unit.usageKey)).filter(
                 (child) => child.block_type === 'html',
               ).length,
-            }))
-            .toEqual({ shown: 2, stored: 2 });
+            }),
+            { shown: 2, stored: 2 },
+            async () => {
+              await studioCourseOutlinePage.goto(authoringCourse.courseKey);
+              await studioCourseOutlinePage.setAllExpanded(true);
+              await studioCourseOutlinePage.select(
+                studioCourseOutlinePage.unit(unit.usageKey),
+                'unit',
+              );
+            },
+          );
 
           // The Preview tab renders this unit, with its components, in the panel.
           await authoringSidebar.openTab(S.outlineUnitInfoTab('preview'));

@@ -20,9 +20,16 @@ export class GradebookPage {
   /**
    * Searches the gradebook for a learner (username or e-mail) and returns the
    * grades listing the page fetched for that search.
+   *
+   * The search field is on screen before the gradebook has loaded its first
+   * listing, and a search submitted in that window sends no request: the page
+   * goes on to show the unfiltered listing with the term still in the field.
+   * So the first listing's rows are awaited before the term is typed (a course
+   * whose gradebook is searched has at least the learner being looked for).
    */
   async searchLearner(term: string): Promise<Response> {
     await this.searchInput.waitFor({ timeout: TIMEOUTS.navigation });
+    await this.rows.first().waitFor({ timeout: TIMEOUTS.navigation });
     const listed = this.page.waitForResponse(
       (r) =>
         r.url().includes('/api/grades/v1/gradebook/') &&
