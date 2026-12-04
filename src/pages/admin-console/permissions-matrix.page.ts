@@ -36,6 +36,8 @@ export class PermissionsMatrix {
   readonly tab: Locator;
   readonly panel: Locator;
   readonly table: Locator;
+  /** The roles list's row actions, where the tab shows that list instead (`RBAC-019`). */
+  readonly rolesListActions: Locator;
   readonly groupButtons: Locator;
   readonly activeGroupButton: Locator;
   /** Header cells: the row-label column, then one per role. */
@@ -56,6 +58,7 @@ export class PermissionsMatrix {
     this.tab = page.locator(this.s.permissionsTab);
     this.panel = page.locator(this.s.activePanel);
     this.table = this.panel.locator(this.s.permissionTable);
+    this.rolesListActions = this.panel.locator(this.s.rolesListAction);
     this.groupButtons = this.panel.locator(this.s.matrixGroupButton);
     this.activeGroupButton = this.panel.locator(this.s.matrixGroupButtonActive);
     this.headers = this.panel.locator(this.s.matrixHeader);
@@ -67,10 +70,32 @@ export class PermissionsMatrix {
     this.scrollToTopButton = page.locator(this.s.matrixScrollToTop);
   }
 
-  /** Opens the tab from an already-loaded console and waits for the matrix. */
-  async open(): Promise<void> {
+  /**
+   * Opens the tab from an already-loaded console and says whether it shows the
+   * roles list in place of the matrix (`RBAC-019`): newer consoles list the
+   * roles there and keep the matrix on each role's own page.
+   */
+  async replacedByRolesList(): Promise<boolean> {
     await this.tab.click();
-    await this.table.waitFor({ state: 'visible', timeout: TIMEOUTS.navigation });
+    await this.table
+      .or(this.rolesListActions.first())
+      .first()
+      .waitFor({ state: 'visible', timeout: TIMEOUTS.navigation });
+    return this.rolesListActions.first().isVisible();
+  }
+
+  /**
+   * Opens the tab from an already-loaded console and waits for the matrix.
+   * Throws at once where the tab shows the roles list instead, rather than
+   * waiting out a matrix that will not come.
+   */
+  async open(): Promise<void> {
+    if (await this.replacedByRolesList()) {
+      throw new Error(
+        'The Roles and Permissions tab shows the roles list, not the permission matrix ' +
+          "(RBAC-019): this console keeps the matrix on each role's Comparison tab.",
+      );
+    }
     await this.rows.first().waitFor({ state: 'visible', timeout: TIMEOUTS.navigation });
   }
 

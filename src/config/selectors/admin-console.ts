@@ -26,6 +26,13 @@ export const ADMIN_CONSOLE_SELECTORS = {
   permissionsTab: '#libraries-permissions-roles-tab',
   /** Only one tab panel is shown; the others stay in the DOM `aria-hidden`. */
   activePanel: '[role="tabpanel"][aria-hidden="false"]',
+  /**
+   * A row's view / edit button in the roles list — the table the Roles and
+   * Permissions tab shows in place of the matrix from frontend-app-admin-console
+   * `898c7c0` (`RBAC-019`). Its presence is what tells that tab's two contents
+   * apart.
+   */
+  rolesListAction: '.roles-table-action-button',
   /** The app's own region inside the active panel. */
   module: '.authz-module',
 

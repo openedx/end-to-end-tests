@@ -1,3 +1,5 @@
+import { COURSE_TAB_BAR } from './course-home';
+
 /**
  * Course Dates tab (`frontend-app-learning`) — the timeline headed "Important
  * dates".
@@ -36,5 +38,5 @@ export function datesAssignmentLink(subsectionUsageKey: string): string {
 
 /** The Dates tab in the course's tab bar, by the route it links to. */
 export function datesTabLink(courseKey: string): string {
-  return `#courseTabsNavigation a.nav-link[href$="/course/${courseKey}/dates"]`;
+  return `${COURSE_TAB_BAR} a.nav-link[href$="/course/${courseKey}/dates"]`;
 }

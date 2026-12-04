@@ -3,15 +3,17 @@
  * in — across the three generations that render it:
  *
  * - **shell**: the `frontend-base` shell (`main`: catalog, learner dashboard,
- *   authn, …). One `<header class="border-bottom">` holding a wide and a
+ *   authn, learning, …). One `<header class="border-bottom">` holding a wide and a
  *   narrow layout, one of them `d-none` (`BASE-002`); a
  *   `<footer class="d-flex flex-column">` with the site logo, the legal line,
  *   the language menu and "Powered by Open edX".
- * - **legacy**: `frontend-component-header` / `-footer` (verawood; learning,
- *   profile and account on `main` too): `header.site-header-desktop` or
+ * - **legacy**: `frontend-component-header` / `-footer` (verawood;
+ *   discussions on `main` too): `header.site-header-desktop` or
  *   `.site-header-mobile`, and a footer holding only the Powered-by logo.
- * - **learning**: the legacy package's learning header,
+ * - **learning**: the legacy package's learning header (verawood),
  *   `header.learning-header`, with the course lockup in place of a main menu.
+ *   On `main` course pages render in the shell, whose lockup is a widget of
+ *   the learning app.
  *
  * Which pages render which generation is changing app by app while the shell
  * conversion is under way, so nothing here — or in the page objects — lists
@@ -81,10 +83,14 @@ export const CHROME_SELECTORS = {
     ':is(a.text-gray-700, .secondary-nav-links a, nav.secondary-menu-container a.nav-link):visible',
 
   /**
-   * The learning header's course lockup — the course's organization, number
-   * and name beside the logo.
+   * The course lockup — the course's organization, number and name beside the
+   * logo: the learning header's `.course-title-lockup`, or, in the shell, the
+   * learning app's widget among the primary links — an unclassed block around
+   * its `.course-title`. The legacy lockup wraps its title the same way one
+   * level down, so the second form is taken only outside a legacy lockup.
    */
-  headerCourseLockup: '.course-title-lockup',
+  headerCourseLockup:
+    ':is(.course-title-lockup, div:has(> .course-title):not(.course-title-lockup *)):visible',
 
   /** The primary link marking the page the visitor is on ("Courses" on the dashboard). */
   headerActiveMainLink: 'a.nav-link.active:visible',

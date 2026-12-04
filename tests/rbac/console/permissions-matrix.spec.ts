@@ -9,6 +9,13 @@ import { RBAC_TAGS, ADMIN_CONSOLE_A11Y_BASELINE } from '../helpers';
 const SCROLL_BY = { x: 60, y: 400 } as const;
 /** The page scroll past which the console renders its scroll-to-top control (`AnchorButton`). */
 const SCROLL_TO_TOP_APPEARS_AFTER = 300;
+/**
+ * Newer consoles show a list of roles on this tab and keep the matrix on each
+ * role's own page, one scope type at a time, so every case here fails at the
+ * tab until it is rewritten for that page. Keyed to what the tab rendered.
+ */
+const RBAC_019 =
+  "RBAC-019: the Roles and Permissions tab lists the roles instead of the permission matrix, which moved to each role's Comparison tab (frontend-app-admin-console#296)";
 
 /**
  * The console's **Roles and Permissions** tab — the static matrix of what each
@@ -53,6 +60,7 @@ test.describe(
         void matrixBothHalves;
         const matrix = adminConsole.matrix;
         await adminConsole.console.goto(authoringLibrary.id);
+        test.fail(await matrix.replacedByRolesList(), RBAC_019);
         await matrix.open();
 
         // Courses is the half the tab opens on, with four role columns after the
@@ -124,6 +132,7 @@ test.describe(
         void matrixBothHalves;
         const matrix = adminConsole.matrix;
         await adminConsole.console.goto(authoringLibrary.id);
+        test.fail(await matrix.replacedByRolesList(), RBAC_019);
         await matrix.open();
         expect(await matrix.shownGroup()).toBe('courses');
 
@@ -151,6 +160,7 @@ test.describe(
         void matrixBothHalves;
         const matrix = adminConsole.matrix;
         await adminConsole.console.goto(authoringLibrary.id);
+        test.fail(await matrix.replacedByRolesList(), RBAC_019);
         await matrix.open();
 
         // Since admin-console#250 the matrix fits a desktop window, so there is
@@ -206,6 +216,7 @@ test.describe(
         void matrixBothHalves;
         const matrix = adminConsole.matrix;
         await adminConsole.console.goto(authoringLibrary.id);
+        test.fail(await matrix.replacedByRolesList(), RBAC_019);
         await matrix.open();
         await matrix.showGroup('libraries');
 
