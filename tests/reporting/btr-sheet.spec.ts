@@ -315,6 +315,7 @@ const GAPS = parseCoverageGaps(
     '| TC-00005 | no test | Third-party SSO needs a real identity provider. |',
     '| TC-00020 | wording | Expects a link labeled Discover. |',
     '| TC-00021 | partial | Only the single-item path is driven. |',
+    '| TC-00621 | wording | Expects the exact error text. |',
     '<!-- manual-check-table:end -->',
   ].join('\n'),
 );
@@ -470,10 +471,10 @@ test.describe('renderExport', { tag: '@unit' }, () => {
     expect(byId.get('TC-00272')).toEqual(['verified', 'no', 'flaky: passed on attempt 2', RUN_URL]);
   });
 
-  test('anything but verified needs a manual check, and a failure passes through', () => {
+  test('a failure passes through and, like a clean pass, needs no manual check', () => {
     expect(byId.get('TC-00016')).toEqual([
       'failed',
-      'yes',
+      'no',
       "'=failed: expect(locator).toBeVisible()", // cannot run as a formula
       RUN_URL,
     ]);
@@ -482,21 +483,21 @@ test.describe('renderExport', { tag: '@unit' }, () => {
   test('an expected failure for a known defect reads failed, naming the defect', () => {
     expect(byId.get('TC-00038')).toEqual([
       'failed',
-      'yes',
+      'no',
       'expected failure (known defect): NOTES-001: the block is not annotatable',
       RUN_URL,
     ]);
     expect(byId.get('TC-00060')).toEqual([
       'failed',
-      'yes',
+      'no',
       'in default: expected failure (known defect): BASE-004: logos differ',
       RUN_URL,
     ]);
   });
 
   test('a fixme held for a product defect reads failed; a suite-gap fixme does not', () => {
-    expect(byId.get('TC-00160')?.slice(0, 2)).toEqual(['failed', 'yes']); // finding id
-    expect(byId.get('TC-00568')?.slice(0, 2)).toEqual(['failed', 'yes']); // finding id, then a link
+    expect(byId.get('TC-00160')?.slice(0, 2)).toEqual(['failed', 'no']); // finding id
+    expect(byId.get('TC-00568')?.slice(0, 2)).toEqual(['failed', 'no']); // finding id, then a link
     expect(byId.get('TC-00637')?.slice(0, 2)).toEqual(['unverified', 'yes']); // issue link alone
     expect(byId.get('TC-00214')?.slice(0, 2)).toEqual(['unverified', 'yes']); // "Suite gap"
     expect(byId.get('TC-00287')?.slice(0, 2)).toEqual(['partial', 'yes']); // no defect cited
@@ -509,7 +510,14 @@ test.describe('renderExport', { tag: '@unit' }, () => {
       'yes',
       'UNEXPECTED PASS — stale test.fail marker; the known defect appears fixed',
     ]);
+    expect(byId.get('TC-00621')?.[0]).toBe('failed');
+  });
+
+  test('a failed case in the gaps table still needs a manual check', () => {
     expect(byId.get('TC-00621')?.slice(0, 2)).toEqual(['failed', 'yes']);
+    expect(byId.get('TC-00621')?.[2]).toContain(
+      'manual check (wording): Expects the exact error text.',
+    );
   });
 
   test('a skip for several capabilities is reworded too', () => {

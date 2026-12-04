@@ -439,8 +439,10 @@ function exportRunInfo(run: BtrRun, ctx: PublishContext, gaps: CoverageGaps | un
  *   an issue) reads `failed`: on `Latest` it is `partial` or `unverified`,
  *   which a tester would take for "nothing wrong found". The note names the
  *   defect. A fixme for something the suite lacks stays as the run has it.
- * - **E2E Manual Check** is `yes` unless the case is `verified`, disputes
- *   nothing, and is not in the coverage-gaps table.
+ * - **E2E Manual Check** is `no` when the result settles the case (`verified`
+ *   or `failed`), no test of it disputes the sheet, and the coverage-gaps
+ *   table does not list it; `yes` otherwise. A `no` is what lets a test-plan
+ *   sheet take the result as the case's verdict without a tester.
  * - **E2E Notes** leads with the coverage-gaps reason, then the run's notes.
  * - Cases the table lists as `no test` get a row of their own (`unverified`),
  *   so the sheet can say why nothing ran. A case in neither the run nor the
@@ -453,9 +455,11 @@ export function renderExport(run: BtrRun, ctx: PublishContext, gaps?: CoverageGa
   const rows = run.cases.map((c): string[] => {
     const found = gaps?.byTestId.get(c.testId);
     const gap = found && found.reason !== 'no test' ? found : undefined;
-    const manual = c.verdict !== 'verified' || gap !== undefined || c.tests.some(isDisputed);
+    const result = exportResult(c);
+    const settled = result === 'verified' || result === 'failed';
+    const manual = !settled || gap !== undefined || c.tests.some(isDisputed);
     const notes = [gap ? gapNote(gap) : '', exportRunNotes(c.tests)].filter(Boolean).join('\n');
-    return [c.testId, exportResult(c), manual ? 'yes' : 'no', plainCell(notes), url];
+    return [c.testId, result, manual ? 'yes' : 'no', plainCell(notes), url];
   });
   for (const gap of gaps?.byTestId.values() ?? []) {
     if (gap.reason === 'no test' && !ran.has(gap.testId)) {
