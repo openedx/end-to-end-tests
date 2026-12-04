@@ -4,6 +4,7 @@ import {
   FILES_ROW_CELL,
   FILES_ROW_MENU,
   STUDIO_FILES_SELECTORS,
+  STUDIO_SHELL_SELECTORS,
   TIMEOUTS,
   type AppConfig,
 } from '../../../config';
@@ -102,13 +103,17 @@ export class FilesPage {
     await this.searchInput.fill('');
   }
 
-  /** Switches to card or list view (idempotent). */
+  /**
+   * Switches to card or list view (idempotent). With a full page of 50 files
+   * the page answers the click late (`FILES-005`: about 14 s on CI), so the
+   * click waits longer than an ordinary action.
+   */
   async setView(view: 'card' | 'list'): Promise<void> {
     const button = this.page.locator(
       view === 'card' ? this.s.viewCardButton : this.s.viewListButton,
     );
     if (!(await button.evaluate((el, cls) => el.classList.contains(cls), this.s.viewActiveClass))) {
-      await button.click();
+      await button.click({ timeout: TIMEOUTS.navigation });
     }
   }
 
@@ -391,5 +396,83 @@ export class FilesPage {
       { method: 'DELETE', urlIncludes: '/assets/', timeout: TIMEOUTS.contentWrite },
       () => this.page.locator(this.s.deleteConfirmButton).click(),
     );
+  }
+
+  /** The table's pager (present only when the files take more than one page). */
+  get pager(): Locator {
+    return this.page.locator(this.s.pager);
+  }
+
+  /** The asset ids of the cards on the current page, in order. */
+  async cardIds(): Promise<string[]> {
+    const testIds = await this.cards.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-testid') ?? ''),
+    );
+    return testIds.map((t) => t.replace(/^grid-card-/, ''));
+  }
+
+  /**
+   * Goes to the table's next page and waits for its cards to change. Card view
+   * only: it is the cards' asset ids that tell one page from the next.
+   */
+  async nextPage(): Promise<void> {
+    const before = (await this.cardIds()).join(',');
+    await this.page.locator(this.s.pagerNextButton).click();
+    await this.page.waitForFunction(
+      ([selector, previous]) =>
+        Array.from(document.querySelectorAll(selector))
+          .map((el) => (el.getAttribute('data-testid') ?? '').replace(/^grid-card-/, ''))
+          .join(',') !== previous,
+      [this.s.cards, before] as const,
+      { timeout: TIMEOUTS.action },
+    );
+  }
+
+  /** The "Overwrite files?" dialog that lists `fileName` (the test's own file). */
+  overwriteDialog(fileName: string): Locator {
+    return this.page
+      .locator(this.s.overwriteDialog)
+      .filter({ has: this.page.getByText(fileName, { exact: true }) });
+  }
+
+  /**
+   * Accepts the "Overwrite files?" dialog for `fileName`, waiting for the upload
+   * it sends and for the dialog to close.
+   */
+  async confirmOverwrite(fileName: string): Promise<Response> {
+    const dialog = this.overwriteDialog(fileName);
+    const response = await waitForWrite(
+      this.page,
+      { method: 'POST', urlIncludes: '/assets/', timeout: TIMEOUTS.contentWrite },
+      () => dialog.locator(this.s.overwriteConfirmButton).click(),
+    );
+    await dialog.waitFor({ state: 'hidden' });
+    return response;
+  }
+
+  /** Dismisses the "Overwrite files?" dialog for `fileName` with Cancel. */
+  async cancelOverwrite(fileName: string): Promise<void> {
+    const dialog = this.overwriteDialog(fileName);
+    await dialog.locator(this.s.overwriteCancelButton).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+
+  /**
+   * Leaves for another page of the course through the header's "Content" menu,
+   * an in-app link (no page load), waiting for the URL to end with `pathEnd`.
+   */
+  async openFromContentMenu(pathEnd: string): Promise<void> {
+    await this.page.locator(STUDIO_SHELL_SELECTORS.contentMenu).click();
+    await this.page.locator(this.s.headerMenuLink(pathEnd)).click();
+    await this.page.waitForURL((url) => url.pathname.endsWith(pathEnd));
+  }
+
+  /**
+   * Comes back to the Files page through the header's "Content" menu (in-app,
+   * no page load) and waits for its table.
+   */
+  async returnFromContentMenu(): Promise<void> {
+    await this.openFromContentMenu('/assets');
+    await this.dataTable.waitFor({ timeout: TIMEOUTS.navigation });
   }
 }

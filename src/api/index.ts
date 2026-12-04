@@ -108,6 +108,11 @@ export {
   type XBlockWriteResult,
 } from './xblock';
 export {
+  downloadVideoTranscript,
+  videoTranscriptPath,
+  type TranscriptDownload,
+} from './video-transcripts';
+export {
   LTI_CONSUMER_API_PATH,
   LTI_EXTERNAL_CONFIG_FLAG,
   allowLtiPiiSharing,
@@ -272,6 +277,22 @@ export {
   setCourseAppEnabled,
   type CourseApp,
 } from './course-apps';
+export {
+  DISCUSSIONS_CONFIG_PATH,
+  fetchDiscussionProviders,
+  fetchDiscussionsConfiguration,
+  updateDiscussionsConfiguration,
+  type DiscussionPluginConfiguration,
+  type DiscussionProviders,
+  type DiscussionsConfiguration,
+} from './discussion-settings';
+export {
+  COURSE_LIVE_CONFIG_PATH,
+  fetchCourseLiveConfiguration,
+  fetchCourseLiveProviders,
+  type CourseLiveConfiguration,
+  type CourseLiveProviders,
+} from './course-live';
 export {
   TABS_PATH,
   createCustomPage,

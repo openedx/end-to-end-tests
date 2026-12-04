@@ -99,6 +99,67 @@ export const STUDIO_UNIT_PAGE_SELECTORS = {
    */
   templatePickerDialog: '[role="dialog"]:has(input[type="radio"])',
   templatePickerSelect: 'button.btn-primary',
+
+  // --- Title, breadcrumbs and the component menu's other items -------------
+  // Measured on Tutor `main` (2026-12-03).
+
+  /**
+   * The header title's edit (pencil) button ("Edit"), and the text field it
+   * swaps the title for; Enter or leaving the field saves the new name.
+   */
+  unitTitleEditButton: '[data-testid="unit-header-title"] button.edit-button',
+  unitTitleInput: '[data-testid="unit-header-title"] input[name="displayName"]',
+  /**
+   * The rest of a component's three-dot menu in the unit iframe (legacy
+   * `studio_xblock_wrapper.html`): "Manage Access", "Move", "Delete" and
+   * "Unlink from Library" (the last only on a library-linked component).
+   */
+  componentAccessItem: 'a.access-button',
+  componentMoveItem: 'a.move-button',
+  componentDeleteItem: 'a.delete-button',
+  componentUnlinkItem: 'a.unlink-button',
+  /** The open three-dot menu of a component in the unit iframe. */
+  componentActionsMenuOpen: '.wrapper-nav-sub.is-shown',
+  /**
+   * The MFE's confirmation dialog for a component's Delete ("Delete this
+   * component?") or Unlink: its primary action is the Paragon danger / primary
+   * button in the footer.
+   */
+  confirmDialogAction: '[role="dialog"] .pgn__modal-footer button:is(.btn-danger, .btn-primary)',
+  /**
+   * The success alert after a component is moved ("Success! … has been moved."),
+   * and its actions: "Undo move" then "Take me to the new location" (the
+   * dismiss button is the tertiary one).
+   */
+  movedAlert: '[data-testid="xblock-moved-alert"]',
+  movedAlertAction: '[data-testid="xblock-moved-alert"] .pgn__alert-actions button.btn-primary',
+  /**
+   * The sidebar's "Discard changes" link (shown while a published unit has
+   * unpublished changes), and the confirmation's "Discard changes", the
+   * primary button of the alert dialog it opens.
+   */
+  discardChangesButton: '.course-unit-sidebar-footer__discard-changes__btn',
+  discardConfirmButton: '[role="dialog"] .pgn__modal-footer button.btn-primary',
+  /**
+   * The MFE's "Editing access for: …" dialog a component's "Manage Access"
+   * opens: the restriction type select (one option per group configuration,
+   * labelled with the configuration's name), one checkbox per group (`value`
+   * the group id) and "Save".
+   */
+  configureModal: '[data-testid="configure-modal"]',
+  configureGroupTypeSelect: '[data-testid="configure-modal"] [data-testid="group-type-select"]',
+  configureGroupCheckbox: (groupId: number) =>
+    `[data-testid="configure-modal"] input[name="selectedGroups"][value="${groupId}"]`,
+  configureSaveButton: '[data-testid="configure-save-button"]',
+  /**
+   * The unit Info sidebar's Settings tab access form: the same restriction type
+   * select and group checkboxes, and its "Save" (the form's submit).
+   */
+  settingsGroupCheckbox: (groupId: number) =>
+    `.sidebar-content input[name="selectedGroups"][value="${groupId}"]`,
+  settingsAccessSaveButton: '.sidebar-content form button[type="submit"]',
+  /** The status bar under the unit's title (draft / live badges, group access, discussions). */
+  statusBar: '.unit-header-status-bar',
 } as const;
 
 /**

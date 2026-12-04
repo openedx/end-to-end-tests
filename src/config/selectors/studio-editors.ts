@@ -95,9 +95,12 @@ export const STUDIO_EDITOR_SELECTORS = {
   /**
    * The video editor's "Duration" widget: the one collapsible body laid out as a
    * `form-row` of two floating-label inputs — "Start time" then "Stop time",
-   * `hh:mm:ss`. Measured in the library MFE's editor (2026-09-15).
+   * `hh:mm:ss`. Measured in the library MFE's editor (2026-09-15). Its two
+   * groups are `col`s, which tells them from the Video Source widget's
+   * fallback-URL rows (also `form-row`s; measured on a course video, 2026-12-03).
    */
-  videoDurationInput: '[role="dialog"] .collapsible-body .form-row input.form-control',
+  videoDurationInput:
+    '[role="dialog"] .collapsible-body .form-row > .pgn__form-group.col input.form-control',
   /**
    * The "Transcripts" widget: "Add a transcript" is the small link button in the
    * one collapsible whose body holds no input; it reveals a language row with an

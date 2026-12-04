@@ -85,6 +85,7 @@ export {
   PDF_EDITOR_SELECTORS,
   STUDIO_EDITOR_SELECTORS,
 } from './studio-editors';
+export { BLOCK_EDITOR_SELECTORS, unitComponentDisplayName } from './studio-block-editors';
 export {
   CERTIFICATE_GENERATION_ADMIN_SELECTORS,
   COURSE_CREATOR_ADMIN_SELECTORS,
