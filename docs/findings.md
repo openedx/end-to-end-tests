@@ -145,6 +145,7 @@ measured, and issues are opened by hand from them.
 | `LTI-003` | `open-craft/openedx-ltistore` 1.1.4 + `openedx/xblock-lti-consumer` 11.5.1 (a stored LTI 1.3 configuration with the default Redirect URIs cannot launch) | **filed** - [openedx-ltistore#57](https://github.com/open-craft/openedx-ltistore/issues/57) (reported 2026-08-14; the maintainers suspect xblock-lti-consumer); `test.fail` in `tests/lms/lti/lti-store.spec.ts` (TC-00661), whose passing test lists the launch URL
 | `ASPECTS-008` | `openedx/tutor-contrib-aspects` (dashboard assets: "Clear all" empties the preselected course filter) | open, no `fixme` — TC-00544 clears only the learner filter, as the sheet asks
 | `ASPECTS-009` | `openedx/frontend-plugin-aspects` 3.0.1 on authoring `master`: the outline cards' Analytics buttons show the course | open, gated — TC-00314's card case needs `analytics-in-context-cards`, declared where it works
+| `ORA-001` | `openedx/frontend-app-ora-grading` (the submissions list's icon link to the ORA is unnamed) | open, not filed, no `fixme` - `link-name` on the `ora-grading-list` scan, tolerated by the global baseline's `BASE-001` entry
 
 ---
 
@@ -3388,6 +3389,29 @@ xblock-lti-consumer; no fix is linked.
 
 **Coverage impact:** TC-00661 passes with the launch URL listed as the redirect
 URI. The same case with the form's default is a `test.fail` citing #57.
+
+### `ORA-001` - the staff grader's link to the ORA has no accessible name
+
+**Where:** `frontend-app-ora-grading`, the submissions list
+(`src/containers/ListView/ListViewBreadcrumb.jsx`), on `main` and `verawood`
+(CI, 2026-12-04). The frontend-base conversion
+(frontend-app-ora-grading#497) renders the same markup.
+
+**What happens:** beside the ORA's name, the link that opens the ORA in the
+LMS holds only a Paragon `Launch` icon:
+`<a class="pgn__hyperlink default-link standalone-link align-middle" target="_self" href="…/courses/<course key>/jump_to/<ORA usage key>">`.
+axe reports `link-name` (serious, WCAG 2.4.4 / 4.1.2) on that one node. A
+screen reader announces it only as "link".
+
+**Suggested fix:** an `aria-label` on the `Hyperlink`, or visually hidden text
+next to the icon.
+
+**Coverage impact:** open, not filed, no `fixme`. The `ora-grading-list` scan
+(`tests/lms/ora-grading/submissions.spec.ts`) is scoped to `main`, so it never
+reaches the shell's brand links, but `link-name` is in the global
+`A11Y_BASELINE` for `BASE-001`, which tolerates this node too. When
+`BASE-001`'s entries come out of the baseline, `link-name` has to be baselined
+on this scan alone.
 
 ## CI split — sharded runs and profiles (2026-09-24/25, suite-side)
 

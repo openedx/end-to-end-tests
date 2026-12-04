@@ -110,6 +110,7 @@ profile. Each profile's column shows what that profile changes on top.
 | `studio-sidebar` | declared | declared | — | — | — | — | |  |  |
 | `upload-agreements` | declared | declared | — | — | — | — | |  |  |
 | `ora` | declared | declared | declared | declared | declared | declared | |  |  |
+| `ora-grading` | declared | declared | — | — | — | — | |  |  |
 | `drag-and-drop-v2` | declared | declared | declared | declared | declared | declared | |  |  |
 | `pdf-xblock` | declared | declared | — | — | — | — | |  |  |
 | `lti` | declared | declared | declared | declared | declared | declared | |  |  |
@@ -226,7 +227,8 @@ missing one fails.
 
 | Capability | What it means | Tag | Known to support |
 | --- | --- | --- | --- |
-| `ora` | Open Response Assessment (`openassessment`, edx-ora2). | TC-00221, TC-00115, ORA notifications, the ORA staff grading MFE (`tests/lms/ora-grading/`). | every release CI runs |
+| `ora` | Open Response Assessment (`openassessment`, edx-ora2). | TC-00221, TC-00115, ORA notifications. | every release CI runs |
+| `ora-grading` | The ORA staff grading MFE (`frontend-app-ora-grading`, at `ORA_GRADING_MFE_URL`) is deployed and may grade: the course waffle flag `openresponseassessment.enhanced_staff_grader` is on, for everyone or for the suite's courses. With the flag off the MFE only runs a read-only demo, and the case fails. Tutor's MFE plugin ships the MFE and turns the flag on for everyone. Requires `ora`. | `tests/lms/ora-grading/`, including the staff grade of TC-00221. | `main`, `verawood` |
 | `drag-and-drop-v2` | `drag-and-drop-v2` (xblock-drag-and-drop-v2). | TC-00220. | every release CI runs |
 | `pdf-xblock` | `pdf` (xblocks-contrib) under the Advanced tile. | The PDF component and library-PDF cases (TC-00508–00512). | `main`, `verawood` |
 | `lti` | `lti_consumer` under the Advanced tile. The block is added and configured; no tool launch is asserted. | TC-00212 (LTI) and the advanced-module matrix. | every release CI runs |

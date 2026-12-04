@@ -136,6 +136,7 @@ test.describe(
         page,
         config,
         oraUnit,
+        oraGradingPage,
         notificationRecipient,
         notificationTray,
         studioAuthorSession,
@@ -162,7 +163,7 @@ test.describe(
         await notificationTray.openTab('grading');
         const grader = await notificationTray.openRow(found!.id);
         expect(grader.opened.url()).toBe(found!.content_url);
-        expect(new URL(grader.opened.url()).pathname).toBe(`/ora-grading/${oraUnit.oraUsageKey}`);
+        expect(grader.opened.url()).toBe(oraGradingPage.url(oraUnit.oraUsageKey));
         await grader.opened.close();
       },
     );

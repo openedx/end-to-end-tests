@@ -43,7 +43,10 @@ test.describe('ORA staff grading', { tag: ['@regression', ...ORA_GRADING_TAGS] }
       await oraGradingPage.goto(ora.oraUsageKey);
       await oraGradingPage.openSubmission(learner.identity.username);
       const { review } = oraGradingPage;
-      // Before grading starts the rubric offers nothing to choose.
+      // Before grading starts the rubric is hidden; shown, it offers nothing
+      // to choose.
+      await review.rubricToggle.click();
+      await expect(review.rubric).toBeVisible();
       await expect(review.criterionOption('Ideas', 'Good')).toHaveCount(0);
 
       // Start grading: the submission is locked to this grader, and the rubric

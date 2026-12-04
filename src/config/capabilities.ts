@@ -152,6 +152,15 @@ export const CAPABILITIES = [
   // modules the platform itself bundles and no provider opts out of (poll,
   // word cloud, annotatable, …) have no capability: a missing one fails.
   'ora', // Open Response Assessment (`openassessment`, edx-ora2)
+  // The ORA staff grading MFE (`frontend-app-ora-grading`, at
+  // `ORA_GRADING_MFE_URL`) is deployed and may grade: the course waffle flag
+  // `openresponseassessment.enhanced_staff_grader` is on, for everyone or for
+  // the suite's courses, so the staff grader's `initialize` reports
+  // `isEnabled`. With the flag off the MFE only runs a read-only demo. Tutor's
+  // MFE plugin ships the MFE and turns the flag on for everyone; an install
+  // with ORA but without either leaves this undeclared. Probed by
+  // `oraSubmissions` (`src/fixtures/`). Requires `ora` (`CAPABILITY_REQUIRES`).
+  'ora-grading',
   'drag-and-drop-v2', // `drag-and-drop-v2` (xblock-drag-and-drop-v2)
   'pdf-xblock', // `pdf` (xblocks-contrib) under the "Advanced" tile
   'lti', // `lti_consumer` under the "Advanced" tile (no tool launch is asserted)
@@ -503,6 +512,7 @@ export const CAPABILITY_REQUIRES: Readonly<Partial<Record<Capability, Capability
   'analytics-staff-video-counts': 'analytics',
   competencies: 'taxonomies',
   'content-libraries-v1-create': 'content-libraries-v1',
+  'ora-grading': 'ora',
   'lti-tool': 'lti',
   'lti-tool-claims': 'lti-tool',
   'lti-tool-services': 'lti-tool-claims',

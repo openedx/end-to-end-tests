@@ -1090,7 +1090,9 @@ export interface TestFixtures {
    * learners enrolled in the content course, submitted through the ORA's own
    * handlers, and each submission's uuid as the staff grader lists it — the
    * list the ORA staff grading MFE opens on. Fresh per call because each test
-   * grades its own ORA's submissions. Call it once per test.
+   * grades its own ORA's submissions. Call it once per test. Gated by
+   * `@ora-grading`: it refuses an untagged test, and fails where the staff
+   * grader is not enabled for the course.
    */
   oraSubmissions: (count: number) => Promise<OraSubmissions>;
   /** The ORA staff grading MFE on the test's own `page` (the worker author, the course's staff). */
@@ -4245,6 +4247,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   },
 
   oraSubmissions: async ({ playwright, page, config, oraUnit }, use, testInfo) => {
+    requireCapabilityTag(testInfo, 'ora-grading');
     const made: APIRequestContext[] = [];
     try {
       await use(async (count) => {
@@ -4267,15 +4270,13 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           submitters.push({ identity, request, response });
         }
         const init = await fetchOraGradingInit(page.request, config, oraUnit.oraUsageKey);
-        // The legacy MFE only grades where the platform enables the staff
-        // grader for the course; elsewhere it runs a read-only demo. Tutor
-        // turns the flag on for everyone with the MFE, so off is a target
-        // misconfiguration, not optional coverage.
+        // The MFE only grades where the platform enables the staff grader for
+        // the course; elsewhere it runs a read-only demo.
         if (!init.isEnabled) {
-          throw new Error(
-            `The staff grader reports isEnabled=false for ${oraUnit.oraUsageKey}: turn on the ` +
-              'course waffle flag "openresponseassessment.enhanced_staff_grader" (for everyone, ' +
-              'or for this course) so the ORA grading MFE can grade.',
+          throw capabilityContradicted(
+            'ora-grading',
+            `the staff grader reports isEnabled=false for ${oraUnit.oraUsageKey}: the course ` +
+              'waffle flag `openresponseassessment.enhanced_staff_grader` is off',
           );
         }
         const listed = Object.values(init.submissions);
@@ -4302,7 +4303,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   oraGradingPage: pageObjectFixture(OraGradingPage),
 
-  oraSecondGrader: async ({ page, config, contentCourse, instructorCast }, use) => {
+  oraSecondGrader: async (
+    { page, config, contentCourse, studioAuthorSession, instructorCast },
+    use,
+  ) => {
+    void studioAuthorSession;
     const member = await instructorCast('staff');
     const grant = (action?: 'revoke') =>
       grantCourseTeamRole(

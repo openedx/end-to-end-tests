@@ -7,10 +7,17 @@ import { waitForLearnerProgress } from '../../../src/steps';
 /**
  * Every ORA staff grading spec runs in the `studio-author` project: the worker
  * author builds the ORA in the content course and, as the course's staff, is
- * the grader. Gated on `ora`, and on `studio`, which the worker author needs;
+ * the grader. Gated on `ora-grading` (the MFE is deployed and may grade), on
+ * `ora`, which it requires, and on `studio`, which the worker author needs;
  * `@mfe-ora-grading` filters the suite to this MFE. Specs add their tier.
  */
-export const ORA_GRADING_TAGS: string[] = ['@studio', '@author', '@ora', '@mfe-ora-grading'];
+export const ORA_GRADING_TAGS: string[] = [
+  '@studio',
+  '@author',
+  '@ora',
+  '@ora-grading',
+  '@mfe-ora-grading',
+];
 
 /** An ORA's score in its subsection, on a learner's progress. */
 function oraScoreIn(

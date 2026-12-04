@@ -51,6 +51,8 @@ test.describe(
         .poll(() => oraGradingPage.rowStatus(ungraded.identity.username))
         .toBe('ungraded');
       await expect.poll(() => oraGradingPage.rowStatus(graded.identity.username)).toBe('graded');
+      // `ORA-001`: the icon link beside the ORA's name is unnamed (`link-name`,
+      // which the global baseline already tolerates for `BASE-001`).
       await checkA11y(page, { label: 'ora-grading-list', include: 'main' });
     });
 
@@ -76,9 +78,9 @@ test.describe(
       await expect(review.user).toHaveText(learner.identity.username);
       await expect.poll(() => review.status()).toBe('ungraded');
       await expect(review.responseText).toContainText(learner.response);
-      // Nothing is locked or editable until grading starts.
+      // Nothing is locked until grading starts, and the rubric is hidden.
       await expect(review.gradingButton).toBeEnabled();
-      await expect(review.criterionOption('Ideas', 'Good')).toHaveCount(0);
+      await expect(review.rubric).toBeHidden();
       await checkA11y(page, { label: 'ora-grading-review', include: '.review-modal' });
 
       await review.close();

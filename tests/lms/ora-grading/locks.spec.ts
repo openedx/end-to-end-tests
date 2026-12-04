@@ -47,6 +47,7 @@ test.describe('ORA staff grading: locks', { tag: ['@regression', ...ORA_GRADING_
     expect(after.gradeStatus).toBe('ungraded');
     await expect.poll(() => review.status()).toBe('ungraded');
     // The rubric is back to read-only: no options to choose.
+    await expect(review.rubric).toBeVisible();
     await expect(review.criterionOption('Ideas', 'Good')).toHaveCount(0);
   });
 
