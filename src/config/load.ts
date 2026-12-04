@@ -62,6 +62,8 @@ export interface MfeUrls {
   readonly instructorDashboard: string;
   /** Discussions MFE, e.g. `https://apps.example.com/discussions`. */
   readonly discussions: string;
+  /** ORA staff grading MFE, e.g. `https://apps.example.com/ora-grading`. */
+  readonly oraGrading: string;
 }
 
 /** Where the suite's LTI 1.3 test tool is served and reached. */
@@ -492,6 +494,10 @@ export function loadConfig(env: Env = process.env): AppConfig {
     raw.DISCUSSIONS_MFE_URL === undefined
       ? undefined
       : parseUrl('DISCUSSIONS_MFE_URL', raw.DISCUSSIONS_MFE_URL, issues);
+  const oraGradingUrl =
+    raw.ORA_GRADING_MFE_URL === undefined
+      ? undefined
+      : parseUrl('ORA_GRADING_MFE_URL', raw.ORA_GRADING_MFE_URL, issues);
 
   const capabilities = parseCapabilities(raw.CAPABILITIES, issues);
 
@@ -615,6 +621,9 @@ export function loadConfig(env: Env = process.env): AppConfig {
     if (discussionsUrl) {
       origins.push({ source: 'DISCUSSIONS_MFE_URL', url: discussionsUrl });
     }
+    if (oraGradingUrl) {
+      origins.push({ source: 'ORA_GRADING_MFE_URL', url: oraGradingUrl });
+    }
     registrable = validateOriginRelationship(origins, allowCrossSiteOrigins, issues, warnings);
 
     if (lmsUrl.protocol === 'http:') {
@@ -647,6 +656,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       authoring: mfeUrl(authoringUrl, appsUrl, '/authoring'),
       instructorDashboard: mfeUrl(instructorDashboardUrl, appsUrl, '/instructor-dashboard'),
       discussions: mfeUrl(discussionsUrl, appsUrl, '/discussions'),
+      oraGrading: mfeUrl(oraGradingUrl, appsUrl, '/ora-grading'),
     }),
     credentials: Object.freeze({ admin }),
     org: raw.ORG,

@@ -88,29 +88,141 @@ export async function submitOraResponse(
   }
 }
 
+/** A staff grade's points, as the staff grader reports them. */
+export interface OraScore {
+  readonly pointsEarned: number;
+  readonly pointsPossible: number;
+}
+
+/**
+ * A submission's lock, **as the caller sees it**: `in-progress` is a lock the
+ * caller holds, `locked` one another staff member holds.
+ */
+export type OraLockStatus = 'unlocked' | 'locked' | 'in-progress';
+
+/** Whether a submission has a staff grade. */
+export type OraGradeStatus = 'graded' | 'ungraded';
+
 /** One submission as the staff grader lists it. */
 export interface OraSubmission {
   readonly submissionUUID: string;
   readonly username: string;
-  readonly gradeStatus: string;
+  readonly gradeStatus: OraGradeStatus;
+  readonly lockStatus: OraLockStatus;
+  /** `null` until graded. */
+  readonly score: OraScore | null;
+}
+
+const staffGraderUrl = (config: AppConfig, path: string, params: Record<string, string>) =>
+  `${config.baseUrls.lms}/api/ora_staff_grader/${path}?${new URLSearchParams(params).toString()}`;
+
+/** The staff grader's `initialize` answer, as much of it as the suite reads. */
+export interface OraGradingInit {
+  readonly submissions: Readonly<Record<string, OraSubmission>>;
+  /**
+   * Whether the platform lets the grading MFE grade this ORA: the course waffle
+   * flag `openresponseassessment.enhanced_staff_grader`, and not a team ORA.
+   * Without it the legacy MFE runs in a read-only demo mode.
+   */
+  readonly isEnabled: boolean;
 }
 
 /**
- * The ORA's submissions as course staff see them (the staff grader's
- * `initialize`), for the uuid a grade needs. A learner is answered 500, not 403
- * (`NOTIF-002`, https://github.com/openedx/edx-ora2/issues/2460).
+ * The staff grader's `initialize` for one ORA, as course staff read it. A
+ * learner is answered 500, not 403 (`NOTIF-002`,
+ * https://github.com/openedx/edx-ora2/issues/2460).
  */
+export async function fetchOraGradingInit(
+  request: APIRequestContext,
+  config: AppConfig,
+  usageKey: string,
+): Promise<OraGradingInit> {
+  return lmsGet<OraGradingInit>(
+    request,
+    staffGraderUrl(config, 'initialize', { oraLocation: usageKey }),
+    `Initializing the staff grader for ${usageKey}`,
+  );
+}
+
+/** The ORA's submissions as course staff see them, for the uuid a grade needs. */
 export async function listOraSubmissions(
   request: APIRequestContext,
   config: AppConfig,
   usageKey: string,
 ): Promise<readonly OraSubmission[]> {
-  const body = await lmsGet<{ readonly submissions: Readonly<Record<string, OraSubmission>> }>(
+  return Object.values((await fetchOraGradingInit(request, config, usageKey)).submissions);
+}
+
+/** One criterion of a staff grade, as the staff grader reports it. */
+export interface OraGradedCriterion {
+  readonly name: string;
+  readonly selectedOption: string;
+  readonly points: number;
+  readonly feedback: string;
+}
+
+/** A submission's grade and lock, as the caller sees them (`submission/status`). */
+export interface OraSubmissionStatus {
+  readonly gradeStatus: OraGradeStatus;
+  readonly lockStatus: OraLockStatus;
+  /** Empty until graded. */
+  readonly gradeData: {
+    readonly score?: OraScore | null;
+    readonly overallFeedback?: string;
+    readonly criteria?: readonly OraGradedCriterion[];
+  };
+}
+
+/** Reads one submission's grade and lock status as course staff. */
+export async function fetchOraSubmissionStatus(
+  request: APIRequestContext,
+  config: AppConfig,
+  usageKey: string,
+  submissionUUID: string,
+): Promise<OraSubmissionStatus> {
+  return lmsGet<OraSubmissionStatus>(
     request,
-    `${config.baseUrls.lms}/api/ora_staff_grader/initialize?oraLocation=${encodeURIComponent(usageKey)}`,
-    `Listing the submissions of ${usageKey}`,
+    staffGraderUrl(config, 'submission/status', { oraLocation: usageKey, submissionUUID }),
+    `Reading the grading status of ${submissionUUID} in ${usageKey}`,
   );
-  return Object.values(body.submissions);
+}
+
+/**
+ * Claims a submission's grading lock as course staff (`POST submission/lock`),
+ * returning the lock status the platform answers with. A lock another staff
+ * member holds is a 409, raised as an {@link ApiError}.
+ */
+export async function claimOraSubmissionLock(
+  request: APIRequestContext,
+  config: AppConfig,
+  usageKey: string,
+  submissionUUID: string,
+): Promise<OraLockStatus> {
+  const body = await lmsWrite<{ readonly lockStatus: OraLockStatus }>(
+    request,
+    config,
+    'POST',
+    staffGraderUrl(config, 'submission/lock', { oraLocation: usageKey, submissionUUID }),
+    `Claiming the grading lock on ${submissionUUID} in ${usageKey}`,
+  );
+  return body.lockStatus;
+}
+
+/** Releases a grading lock the caller holds (`DELETE submission/lock`). */
+export async function releaseOraSubmissionLock(
+  request: APIRequestContext,
+  config: AppConfig,
+  usageKey: string,
+  submissionUUID: string,
+): Promise<OraLockStatus> {
+  const body = await lmsWrite<{ readonly lockStatus: OraLockStatus }>(
+    request,
+    config,
+    'DELETE',
+    staffGraderUrl(config, 'submission/lock', { oraLocation: usageKey, submissionUUID }),
+    `Releasing the grading lock on ${submissionUUID} in ${usageKey}`,
+  );
+  return body.lockStatus;
 }
 
 /** Grades one submission as staff (a full grade), through the block's `staff_assess` handler. */

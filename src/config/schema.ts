@@ -30,6 +30,7 @@ const envShape = z.object({
   AUTHORING_MFE_URL: z.string().optional(),
   INSTRUCTOR_DASHBOARD_MFE_URL: z.string().optional(),
   DISCUSSIONS_MFE_URL: z.string().optional(),
+  ORA_GRADING_MFE_URL: z.string().optional(),
 
   // Where the notification specs open the tray (see tests/lms/notifications/
   // helpers.ts), defaults to 'learner-dashboard'.

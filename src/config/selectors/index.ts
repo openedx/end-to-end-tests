@@ -100,6 +100,12 @@ export {
   type InstructorTabId,
 } from './instructor';
 export { INSTRUCTOR_REPORTS_SELECTORS, reportsDashboardTab } from './instructor-reports';
+export {
+  ORA_GRADING_SELECTORS,
+  ORA_GRADING_STATUS_BY_BADGE,
+  oraGradingPath,
+  type OraGradingBadgeStatus,
+} from './ora-grading';
 export { STUDIO_ANALYTICS_SELECTORS, outlineCardHeader } from './studio-analytics';
 export {
   SUPERSET_SELECTORS,

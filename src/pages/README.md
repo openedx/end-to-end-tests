@@ -56,6 +56,13 @@ v3/configurations/` they send. Serves `tests/lms/notifications/`.
   `PostEditor`. It takes a `root` — the page, or the learning MFE's discussions
   sidebar frame (`UnitPage.discussionsFrame`) — so the in-unit forum is driven by
   the same object. Serves `tests/lms/discussions/`.
+- `pages/lms/ora-grading/ora-grading.page.ts` is the ORA staff grading MFE's
+  submissions list for one ORA (reached by URL from `mfeUrls.oraGrading`; rows
+  by the learner's username, statuses by the badge's variant), and
+  `review.dialog.ts` its review modal: each grading action (lock, stop,
+  override, grade, next/previous, close) waits for the
+  `/api/ora_staff_grader/` request it causes and returns it. Serves
+  `tests/lms/ora-grading/`.
 - `pages/studio/library/` is the library-authoring MFE: `library.page.ts`
   (header, tabs, search / sort / filters, cards and their menus, the Add
   Content panel whose component buttons open the shared editors),

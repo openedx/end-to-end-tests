@@ -74,6 +74,7 @@ The essentials:
 | `AUTHORING_MFE_URL`                 | —        | Authoring MFE URL; unset ⇒ `${APPS_BASE_URL}/authoring`                      |
 | `INSTRUCTOR_DASHBOARD_MFE_URL`      | —        | Instructor MFE URL; unset ⇒ `${APPS_BASE_URL}/instructor-dashboard`          |
 | `DISCUSSIONS_MFE_URL`               | —        | Discussions MFE URL; unset ⇒ `${APPS_BASE_URL}/discussions`                  |
+| `ORA_GRADING_MFE_URL`               | —        | ORA staff grading MFE URL; unset ⇒ `${APPS_BASE_URL}/ora-grading`            |
 | `NOTIFICATION_TRAY_HOST`            | —        | Notification tray page: `learner-dashboard` (default) or `course-home`       |
 | `JWT_AUTH_COOKIE_HEADER_PAYLOAD`    | —        | Login JWT header/payload cookie; unset ⇒ `edx-jwt-cookie-header-payload`     |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | —        | Admin/staff account (set both or neither); also grants `author`              |
