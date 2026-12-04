@@ -125,7 +125,7 @@ measured, and issues are opened by hand from them.
 | `STUDIO-011` | `openedx/frontend-app-authoring` (`verawood`: an outline rename is saved twice) | open, no `fixme` — fixed on `master`; `rename()` in `course-outline.page.ts` retries opening the next field |
 | `STUDIO-012` | `openedx/frontend-app-authoring` (TinyMCE 8 editor iframe has no title in Chromium) | open, no `fixme` — `frame-title` baselined on the `studio-schedule-details` scan only |
 | `STUDIO-013` | `openedx/openedx-platform` (`cms` unit iframe: a component's three-dot menu is intermittently clipped, its items unclickable) | open, declarative `fixme` + `knownGap` on TC-00222's menu-copy test; the paste test stages the copy through the API |
-| `STUDIO-014` | `openedx/frontend-app-authoring` (unit page: a component's access dialog, opened again after a save, does not show the saved restriction) | **filed** - [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407), `test.fail` + `knownGap` in `tests/studio/unit/access-and-links.spec.ts`; the save itself is asserted green beside it |
+| `STUDIO-014` | `openedx/frontend-app-authoring` (unit page: a component's access dialog, opened again after a save, does not show the saved restriction) | **filed** - [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407), a regression on `master`: the reopened-dialog case in `tests/studio/unit/access-and-links.spec.ts` is gated on `component-access-reopen` (undeclared on `main`); the save itself is asserted green beside it |
 | `PLAT-010`  | `openedx/edx-platform` (`content_staging` clipboard save)     | **filed** - [#39118](https://github.com/openedx/openedx-platform/issues/39118), no `fixme` — worked around in `copyToClipboard` (a 500 is re-issued)
 | `PLAT-011`  | `openedx/openedx-platform` (problem previews: MathJax renders an empty math element as an unlabelled `svg[role=img]`) | open, no `fixme` — the in-context Analytics scans cover only their panel; no other scan reaches a problem preview yet
 | `INSTR-009` | `openedx/edx-platform` + `openedx/frontend-app-instructor-dashboard` (allowance Delete: numeric id ignored, failure shown as success) | **filed** - [openedx-platform#39228](https://github.com/openedx/openedx-platform/issues/39228) and [frontend-app-instructor-dashboard#258](https://github.com/openedx/frontend-app-instructor-dashboard/issues/258) (tracked here as [#135](https://github.com/openedx/end-to-end-tests/issues/135)), `test.fail` on TC-00541's delete test
@@ -912,8 +912,14 @@ the save `useConfigureUnitWithPageUpdates` re-reads the vertical data and the
 container children for the id it was given, which here is the component's,
 not the unit's, so the unit's child list is not refreshed.
 
-**Coverage impact:** filed as [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407). `test.fail` + `knownGap` on "after a
-component's access changes, the dialog opened again starts from the change";
+**Only `master`:** on `verawood` the reopened dialog shows the saved
+restriction (CI, 2026-12-04, 3 of 3 runs).
+
+**Coverage impact:** filed as [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407). "After a
+component's access changes, the dialog opened again starts from the change" is
+gated on the `component-access-reopen` capability, declared for `verawood` and
+not for `main` (like `rbac-error-view-action` for `RBAC-008`), so it runs where
+the dialog works and skips where it does not;
 "restricts a component to a content group from its menu" asserts the save.
 Upstream ask: refresh the unit's data (not the component's) after a component's
 access is saved.

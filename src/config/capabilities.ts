@@ -358,6 +358,13 @@ export const CAPABILITIES = [
   // the right edge, so the page scrolls sideways. Gates only the case that
   // asserts the page does not.
   'studio-sidebar-narrow-layout',
+  // **A component's access dialog, opened again, shows what was just saved.**
+  // On `verawood` "Manage Access" on a unit page's component reopens with the
+  // restriction saved a moment before. On `master` it reopens at its default,
+  // with no group checked, until the page is reloaded (`STUDIO-014`). Declared
+  // where it works, like `rbac-error-view-action`, so the regression is an
+  // undeclared capability rather than a permanently red case.
+  'component-access-reopen',
   // --- Installation settings a test depends on -------------------------------
   // Each of these used to be a runtime probe that skipped the case it did not
   // describe. Declaring the setting instead makes the selection explicit (a CI
