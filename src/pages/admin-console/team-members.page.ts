@@ -279,17 +279,18 @@ export class TeamMembersTable {
   }
 
   /**
-   * Whether the row shows a display name for its role, rather than nothing
-   * (by assignment) or the bare role key (by user) — the two ways the console
-   * renders a role it cannot name (`RBAC-003`). `roleKey` is the role the row
-   * is known to carry: the API's data, not a label.
+   * What the row shows for its role: the Role cell's `data-role` (by
+   * assignment) or the first badge's text (by user). For a role the console can
+   * name that is a localized display name, so compare it only against a role
+   * key: a hidden role has no name, and the console shows its key (by user) or
+   * nothing (by assignment) instead (`RBAC-003`).
    */
-  async namesRole(row: Locator, roleKey: string): Promise<boolean> {
+  async shownRole(row: Locator): Promise<string> {
     const marker = this.roleMarker(row).first();
     if ((await this.grouping()) === 'assignment') {
-      return ((await marker.getAttribute('data-role')) ?? '') !== '';
+      return (await marker.getAttribute('data-role')) ?? '';
     }
-    return ((await marker.textContent()) ?? '').trim() !== roleKey;
+    return ((await marker.textContent()) ?? '').trim();
   }
 
   /**

@@ -30,7 +30,7 @@ measured, and issues are opened by hand from them.
 | `BASE-001`  | `openedx/frontend-base` (shell header/footer)            | open, `test.fail` in `discovery.spec.ts`, gated `@frontend-base`               |
 | `RBAC-001`  | `openedx/frontend-app-admin-console`                     | open, shapes every anchor in `selectors/admin-console.ts`                      |
 | `RBAC-002`  | `openedx/openedx-authz`                                  | **duplicate** - [openedx-authz#347](https://github.com/openedx/openedx-authz/issues/347) (tracked here as [#127](https://github.com/openedx/end-to-end-tests/issues/127)), `fixme` in `team-members.spec.ts` (TC-00568) |
-| `RBAC-003`  | `openedx/frontend-app-admin-console`                     | **filed** - [frontend-app-admin-console#259](https://github.com/openedx/frontend-app-admin-console/issues/259) (tracked here as [#138](https://github.com/openedx/end-to-end-tests/issues/138)), `test.fail` on TC-00619's role-name test |
+| `RBAC-003`  | `openedx/frontend-app-admin-console`                     | **resolved — by design** (2026-11-10): hidden legacy roles show their role key; [frontend-app-admin-console#259](https://github.com/openedx/frontend-app-admin-console/issues/259) closed (tracked here as [#138](https://github.com/openedx/end-to-end-tests/issues/138)); TC-00619's role test is `disputed` on `main`, an expected failure on `verawood` (empty cell) |
 | `RBAC-004`  | `openedx/frontend-app-admin-console`                     | **resolved — by design** (2026-10-13), test plan: [wg-build-test-release#619](https://github.com/openedx/wg-build-test-release/issues/619) (tracked here as [#137](https://github.com/openedx/end-to-end-tests/issues/137)); TC-00440/00441/00443 asserted against what it does render |
 | `RBAC-005`  | `openedx/paragon` (`Pagination`'s Next button), seen in the admin console | **filed** - [paragon#4499](https://github.com/openedx/paragon/issues/4499) (tracked here as [#149](https://github.com/openedx/end-to-end-tests/issues/149)), pager located by position instead |
 | `RBAC-006`  | `openedx/frontend-app-admin-console`                     | open, three axe rules baselined for console scans                              |
@@ -1849,6 +1849,19 @@ also notes that the labels are hard-coded English, not `messages`. TC-00619
 already follows the redesign
 ([end-to-end-tests#140](https://github.com/openedx/end-to-end-tests/pull/140)):
 an empty Role cell on `verawood` and the bare key on `main` both count as unnamed.
+
+**Resolved — by design (2026-11-10).** The maintainers closed #259: the console
+names the roles it knows and falls back to the role key for the rest
+(admin-console#179). Since admin-console#262 the names come from the
+openedx-authz role catalog, which leaves out hidden roles, and the three
+migrated legacy roles are defined `hidden: true`, so on `main` their rows show
+the key (`course_beta_tester`). TC-00619's role test now asserts that key and is
+marked `disputed`. `verawood` predates the fallback and still renders the cell
+empty, so the test runs there as an expected failure (`rbac-console-next`
+undeclared).
+
+**Sheet should say:** the user is listed with the role `course_beta_tester`,
+not "Beta Tester".
 ### `RBAC-004` — a failed list produces a toast with a retry, not a Server Error view
 
 **Where:** the console's Team Members tab, `main`.
@@ -3423,6 +3436,7 @@ the release team carries it to the sheet.
 | TC-00440 / 00441 / 00443 | `tests/rbac/console/error-views.spec.ts` | See `RBAC-004`: an error toast with Retry over an empty table, not a Server Error view. |
 | TC-00573 | `tests/rbac/library/library-roles.spec.ts` | See `RBAC-010` (by design): a Library User is shown drafts — drop "draft items are not visible", or request the feature. |
 | TC-00571 | `tests/rbac/library/library-roles.spec.ts` | See `RBAC-012` (product call open): a Library Author can publish the library — if the role model stands. |
+| TC-00619 | `tests/rbac/studio-authz/team-sync.spec.ts` | See `RBAC-003` (by design): a legacy-added Beta Tester is listed under the role key `course_beta_tester`; hidden legacy roles have no display name in the console. |
 | TC-00453 | `tests/rbac/console/assign-role.spec.ts` | The wizard checks every identifier on leaving step one, before anything is written: a mixed batch is refused there with the typed text kept — no partial apply, no summary toast. |
 | TC-00423 | `tests/studio/library/public-read.spec.ts` | Without the manage-team right the reuse switch is shown read-only (disabled), not hidden — the sheet's own tester note ("not hide but is blocked"); this makes TC-00423 and TC-00424 one scenario. |
 | TC-00660 | `tests/lms/lti/pii.spec.ts` | The data-sharing notice shows next to the launch button (new-window and modal launches only), not in the consent prompt; the prompt itself names the fields being sent. |
