@@ -164,23 +164,24 @@ export const STUDIO_OUTLINE_PAGE_SELECTORS = {
    * libraries are on, "Use … from library". They sit in a horizontal stack
    * directly inside the course's outline (sections), a section card's
    * subsection container, or a subsection card's unit container. Scope the card
-   * ones from the card (`:scope`). Measured on Tutor `main` (2026-12-03).
+   * ones from the card: a card holds one such container of its own kind, as a
+   * direct child on `main` and one wrapper deeper on `verawood`, so the
+   * container is matched at any depth and the buttons as its own children.
+   * Measured on Tutor `main` (2026-12-03).
    */
   courseAddChildButtons: 'section > div > .pgn__hstack > button.btn-block',
   sectionOwnAddChildButtons:
-    ':scope > [data-testid="section-card__subsections"] > .pgn__hstack > button.btn-block',
+    '[data-testid="section-card__subsections"] > .pgn__hstack > button.btn-block',
   subsectionOwnAddChildButtons:
-    ':scope > [data-testid="subsection-card__units"] > .pgn__hstack > button.btn-block',
+    '[data-testid="subsection-card__units"] > .pgn__hstack > button.btn-block',
   /**
    * The dashed "Adding a new …" placeholder that "Use … from library" puts in
    * the container the content will go to (with the sidebar's Add Existing pane
    * open beside the outline), just before the add buttons.
    */
   courseAddPlaceholder: 'section > div > .row.border-dashed',
-  sectionOwnAddPlaceholder:
-    ':scope > [data-testid="section-card__subsections"] > .row.border-dashed',
-  subsectionOwnAddPlaceholder:
-    ':scope > [data-testid="subsection-card__units"] > .row.border-dashed',
+  sectionOwnAddPlaceholder: '[data-testid="section-card__subsections"] > .row.border-dashed',
+  subsectionOwnAddPlaceholder: '[data-testid="subsection-card__units"] > .row.border-dashed',
   addPlaceholder: '.row.border-dashed',
 
   /**
