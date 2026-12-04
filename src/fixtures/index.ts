@@ -117,6 +117,8 @@ import {
   GENERAL_TOPIC_ID,
   assignRole,
   authorStaffGradedOra,
+  fetchOraGradingInit,
+  submitOraResponse,
   buildSection,
   listSpecialExams,
   publishXBlock,
@@ -252,6 +254,7 @@ import { UnitPage } from '../pages/lms/courseware/unit.page';
 import { DiscussionsPage } from '../pages/lms/discussions/discussions.page';
 import { NotificationPreferencesPage } from '../pages/lms/notifications/preferences.page';
 import { NotificationTray } from '../pages/lms/notifications/tray.page';
+import { OraGradingPage } from '../pages/lms/ora-grading/ora-grading.page';
 import { canCompleteUnit } from '../steps/completion';
 import { resolveMailProvider, type Inbox } from '../mail';
 import { pollUntil } from '../steps/poll';
@@ -1082,6 +1085,48 @@ export interface TestFixtures {
    * once graded, `ora_grade_assigned` (to the learner). Gated by `@ora`.
    */
   oraUnit: OraUnit;
+  /**
+   * {@link oraUnit} with a text response from each of `count` **fresh**
+   * learners enrolled in the content course, submitted through the ORA's own
+   * handlers, and each submission's uuid as the staff grader lists it — the
+   * list the ORA staff grading MFE opens on. Fresh per call because each test
+   * grades its own ORA's submissions. Call it once per test. Gated by
+   * `@ora-grading`: it refuses an untagged test, and fails where the staff
+   * grader is not enabled for the course.
+   */
+  oraSubmissions: (count: number) => Promise<OraSubmissions>;
+  /** The ORA staff grading MFE on the test's own `page` (the worker author, the course's staff). */
+  oraGradingPage: OraGradingPage;
+  /**
+   * A **second** course staff member for the ORA grading cases: the
+   * instructor cast's `staff` member, granted `staff` on the content course for
+   * this test (revoked after), with the grading MFE on its own page and its own
+   * API session.
+   */
+  oraSecondGrader: OraSecondGrader;
+}
+
+/** One learner's submission, as {@link TestFixtures.oraSubmissions} hands it over. */
+export interface OraSubmitter {
+  readonly identity: LearnerIdentity;
+  /** The learner's own API session, for learner-side readings. */
+  readonly request: APIRequestContext;
+  /** The text the learner submitted (the test's own data). */
+  readonly response: string;
+  readonly submissionUUID: string;
+}
+
+/** What {@link TestFixtures.oraSubmissions} hands a spec. */
+export interface OraSubmissions {
+  readonly ora: OraUnit;
+  /** In the order they submitted. */
+  readonly submitters: readonly OraSubmitter[];
+}
+
+/** What {@link TestFixtures.oraSecondGrader} hands a spec. */
+export interface OraSecondGrader {
+  readonly member: InstructorCastMember;
+  readonly gradingPage: OraGradingPage;
 }
 
 /** One notification preference to set, as {@link TestFixtures.notificationRecipient} applies it. */
@@ -4199,6 +4244,86 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       oraUsageKey,
       displayName,
     });
+  },
+
+  oraSubmissions: async ({ playwright, page, config, oraUnit }, use, testInfo) => {
+    requireCapabilityTag(testInfo, 'ora-grading');
+    const made: APIRequestContext[] = [];
+    try {
+      await use(async (count) => {
+        const submitters: Omit<OraSubmitter, 'submissionUUID'>[] = [];
+        for (let index = 0; index < count; index += 1) {
+          const request = await newCleanRequestContext(playwright.request);
+          made.push(request);
+          const identity = await provisionLearnerSession(request, config);
+          await enrollLearnerInCourse(playwright, config, request, oraUnit.courseKey, {
+            username: identity.username,
+          });
+          const response = `Response ${index + 1} by ${identity.username} (${testInfo.testId}).`;
+          await submitOraResponse(
+            request,
+            config,
+            oraUnit.courseKey,
+            oraUnit.oraUsageKey,
+            response,
+          );
+          submitters.push({ identity, request, response });
+        }
+        const init = await fetchOraGradingInit(page.request, config, oraUnit.oraUsageKey);
+        // The MFE only grades where the platform enables the staff grader for
+        // the course; elsewhere it runs a read-only demo.
+        if (!init.isEnabled) {
+          throw capabilityContradicted(
+            'ora-grading',
+            `the staff grader reports isEnabled=false for ${oraUnit.oraUsageKey}: the course ` +
+              'waffle flag `openresponseassessment.enhanced_staff_grader` is off',
+          );
+        }
+        const listed = Object.values(init.submissions);
+        return {
+          ora: oraUnit,
+          submitters: submitters.map((submitter) => {
+            const submission = listed.find(
+              (candidate) => candidate.username === submitter.identity.username,
+            );
+            if (submission === undefined) {
+              throw new Error(
+                `The staff grader does not list ${submitter.identity.username}'s submission to ` +
+                  `${oraUnit.oraUsageKey}; it lists ${JSON.stringify(listed.map((s) => s.username))}.`,
+              );
+            }
+            return { ...submitter, submissionUUID: submission.submissionUUID };
+          }),
+        };
+      });
+    } finally {
+      await Promise.all(made.map((request) => request.dispose()));
+    }
+  },
+
+  oraGradingPage: pageObjectFixture(OraGradingPage),
+
+  oraSecondGrader: async (
+    { page, config, contentCourse, studioAuthorSession, instructorCast },
+    use,
+  ) => {
+    void studioAuthorSession;
+    const member = await instructorCast('staff');
+    const grant = (action?: 'revoke') =>
+      grantCourseTeamRole(
+        page.request,
+        config,
+        contentCourse.courseKey,
+        [member.identity.username],
+        'staff',
+        action,
+      );
+    await grant();
+    try {
+      await use({ member, gradingPage: new OraGradingPage(member.page, config) });
+    } finally {
+      await grant('revoke');
+    }
   },
 
   videoFreeSection: async (

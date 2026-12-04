@@ -110,7 +110,7 @@ One row per case, sorted by Test ID. `Reason` is one of:
 | TC-00217 | partial | Headings, bold, italic, underline, text colour, highlight, alignment, a bullet list, a quote, a link made and broken, an emoticon, save, and Cancel with keep-editing and discard are driven; images, tables, special characters and embedded iframes are not. |
 | TC-00218 | partial | Shares TC-00217's test: the functions listed there; images, tables, special characters and embedded iframes are not driven. |
 | TC-00219 | wording | Expects a "Discussions Enabled" text next to the unit title. Toggled from the unit page's Settings tab and read back from Studio; the outline's Configure dialog and the "Discussions Enabled" label are not checked. |
-| TC-00221 | partial | The learner's response is written and submitted in the unit and its grade step completes; the staff grade is given through the block's handler, not the staff grading app, and peer and self assessment are not driven. |
+| TC-00221 | partial | The learner's response is written and submitted in the unit and its grade step completes, and course staff grade a submission in the staff grading app (tests/lms/ora-grading/grading.spec.ts); peer and self assessment are not driven. |
 | TC-00222 | partial | The component menu's Copy to Clipboard is held (`STUDIO-013`); the paste is driven. |
 | TC-00247 | partial | Bold, a heading, italic and an emoticon are driven in the Updates editor; the rest of the toolbar is not. |
 | TC-00272 | partial | Mobile availability is read back from Studio only: there is no mobile oracle. |

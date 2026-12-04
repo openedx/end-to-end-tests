@@ -659,6 +659,7 @@ test.describe('loadConfig — MFE mounts', { tag: '@unit' }, () => {
       'http://apps.local.openedx.io/instructor-dashboard',
     );
     expect(config.mfeUrls.discussions).toBe('http://apps.local.openedx.io/discussions');
+    expect(config.mfeUrls.oraGrading).toBe('http://apps.local.openedx.io/ora-grading');
   });
 
   test('takes the configured MFE mounts, without a trailing slash', () => {
@@ -669,6 +670,7 @@ test.describe('loadConfig — MFE mounts', { tag: '@unit' }, () => {
         AUTHORING_MFE_URL: 'http://studio.local.openedx.io/authoring',
         INSTRUCTOR_DASHBOARD_MFE_URL: 'http://local.openedx.io/apps/instructor-dashboard/',
         DISCUSSIONS_MFE_URL: 'http://local.openedx.io/discuss/',
+        ORA_GRADING_MFE_URL: 'http://apps.local.openedx.io:1993/ora-grading/',
       }),
     );
 
@@ -678,6 +680,7 @@ test.describe('loadConfig — MFE mounts', { tag: '@unit' }, () => {
       'http://local.openedx.io/apps/instructor-dashboard',
     );
     expect(config.mfeUrls.discussions).toBe('http://local.openedx.io/discuss');
+    expect(config.mfeUrls.oraGrading).toBe('http://apps.local.openedx.io:1993/ora-grading');
   });
 
   test('rejects an MFE mount on another registrable domain', () => {

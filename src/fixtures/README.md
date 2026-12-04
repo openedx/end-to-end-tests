@@ -144,6 +144,13 @@ Rules:
   discussions MFE loaded before that offers no topic and cannot post.
   `forumUnit` adds a published unit and waits for its in-context topic;
   `oraUnit` adds a unit with a staff-graded ORA (`@ora`).
+- **ORA staff grading grades the test's own ORA.** `oraSubmissions(count)` is
+  `oraUnit` with a response from each of `count` fresh learners and their
+  submission uuids. It is gated by `@ora-grading`, and fails (rather than
+  skips) where the platform has the staff grader turned off for the course,
+  which contradicts the declaration. The grader is the worker author
+  (`oraGradingPage`); `oraSecondGrader` is the instructor cast's `staff`
+  member, granted course staff for the test, for the contested-lock case.
 - **Effort estimates need a course with no video.** The platform gives up on
   estimating a whole course when any video lacks a duration, and the suite's
   authored videos have none, so `videoFreeCourse` is a third worker course —

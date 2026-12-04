@@ -662,10 +662,20 @@ export {
 export {
   ORA_POINTS_POSSIBLE,
   authorStaffGradedOra,
+  claimOraSubmissionLock,
+  fetchOraGradingInit,
+  fetchOraSubmissionStatus,
   listOraSubmissions,
+  releaseOraSubmissionLock,
   staffAssessOra,
   submitOraResponse,
+  type OraGradeStatus,
+  type OraGradedCriterion,
+  type OraGradingInit,
+  type OraLockStatus,
+  type OraScore,
   type OraSubmission,
+  type OraSubmissionStatus,
 } from './ora';
 
 // Learner-side APIs (Epic 14) — see `src/api/README.md`.
