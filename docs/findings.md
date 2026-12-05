@@ -47,6 +47,7 @@ measured, and issues are opened by hand from them.
 | `RBAC-015`  | `openedx/edx-platform` / `openedx-authz`                 | **filed** - [authz#521](https://github.com/openedx/openedx-authz/issues/521) (tracked here as [#118](https://github.com/openedx/end-to-end-tests/issues/118)), `test.fail` on TC-00640 |
 | `RBAC-016`  | BTR test plan (TC-00632 expectation)                     | **resolved** — by design: re-runs never copied the team; [wg#617](https://github.com/openedx/wg-build-test-release/issues/617) (tracked here as [#119](https://github.com/openedx/end-to-end-tests/issues/119)), TC-00632 marked `disputed` |
 | `RBAC-017`  | `openedx/frontend-app-admin-console` (`verawood`)        | **filed** — [wg#609](https://github.com/openedx/wg-build-test-release/issues/609), fixed on `main`; gates `rbac-console-next` |
+| `RBAC-019`  | `openedx/openedx-authz` (enforcer singleton built without a lock) | **filed** - [openedx-authz#671](https://github.com/openedx/openedx-authz/issues/671) (tracked here as [#231](https://github.com/openedx/end-to-end-tests/issues/231)), not asserted — worked around in the `authzCourse` fixture: `assignRoleOnceDefined` retries the role assignment |
 | `AUTH-004`  | `openedx/frontend-app-authoring`                         | open, not asserted — Help topics are, their doc links are not                  |
 | `AUTH-005`  | `openedx/frontend-app-authoring` (outline card selection is mouse-only) | open, not asserted — **narrowed** (2026-11-23): a card's row is focusable and selects on Enter, but has no role or name |
 | `AUTH-006`  | `openedx/frontend-app-authoring` (outline sidebar menu, `verawood` only) | open, not filed — worked around: TC-00485 reloads the outline before Move Up; not present on `main` |
@@ -2450,6 +2451,65 @@ four such `except` clauses.
 (tracked here as [#128](https://github.com/openedx/end-to-end-tests/issues/128)), no `fixme`. `deleteThread` is not idempotent and
 says so; specs delete each thread exactly once, and TC-00029, whose last step deletes
 its own post through the UI, has no teardown delete.
+
+### `RBAC-019` — a server process can keep an empty policy and refuse every role as undefined
+
+**Where:** `openedx-authz`, `AuthzEnforcer` in `src/openedx_authz/engine/enforcer.py`
+(read at `main`, `c0d8420df6`), in any LMS or CMS process that serves requests
+concurrently. Seen once, on `main` in CI (2026-12-01, the `extended` profile, run
+[46685085678](https://github.com/openedx/end-to-end-tests/actions/runs/46685085678)).
+Not reproduced on demand.
+
+**What happens:** `PUT /api/authz/v1/roles/users/` answers **400**
+`{"role": ["Role 'course_admin' does not exist in scope 'course-v1:…'"]}` for a
+role the platform ships, in a course that exists. Every such request that reaches
+the same server process gets the same answer, until some authz write succeeds in
+another process.
+
+**Evidence from the run:** the LMS ran three processes. Two of them logged the
+enforcer's deferred initialisation and "Reloaded policy to version …" inside one
+request each. In the third, two requests from different users arrived 8 ms apart:
+one logged the initialisation, the other logged the policy load, and no second
+load followed. All three refused assignments (three attempts, 12 seconds apart)
+were served by that third process, which took about 90% of the LMS requests at
+the time. A run six minutes earlier, with the same images and plugin commits,
+initialised each process inside one request and passed.
+
+**Cause, from the source:** `AuthzEnforcer.get_enforcer()` builds the singleton
+with `if cls._enforcer is None: cls._enforcer = cls._initialize_enforcer()` and
+takes no lock. `ExtendedAdapter.is_filtered()` returns `True`, so Casbin's
+constructor does not load the policy; the first `load_policy_if_needed()` does.
+With two first requests in one process, each builds an enforcer. The one that
+finishes first is loaded and records the version in `_last_policy_loaded_version`;
+the other then replaces it in `cls._enforcer`, finds the version already current,
+and skips the load. The process is left with an enforcer that holds no policy, so
+`get_role_definitions_in_scope()` returns nothing and the serializer refuses the
+role. Only `invalidate_policy_cache()`, which a successful authz write calls,
+makes that process load again. This is a reading of the code that fits the log;
+the interleaving itself was not observed directly.
+
+**Reach beyond the suite:** an empty policy also answers every permission check
+in that process, not only role validation, so a fresh deployment whose first
+requests arrive together could refuse authz-governed actions in one process
+until the next role change. Not measured here.
+
+**Suggested fix:** guard the singleton's construction and first load with a lock
+(or build and load the enforcer before assigning it to `cls._enforcer`), so no
+request can install an unloaded enforcer over a loaded one.
+
+**Coverage impact:** filed as
+[openedx-authz#671](https://github.com/openedx/openedx-authz/issues/671) (2026-12-01),
+not asserted. The suite met it in the
+`authzCourse` worker fixture, which turns AuthZ on for a new course and assigns
+the author `course_admin` on a target that does not migrate by itself; the two
+`@authz-manual-migration` cases in `tests/rbac/transition/flag-defaults.spec.ts`
+(TC-00613, TC-00614) failed on it, retries included. The fixture now assigns
+through `assignRoleOnceDefined` (`src/steps/rbac.ts`), which retries while the
+answer is that 400: a retry that reaches a healthy process succeeds, and its
+write makes every process load the policy again. Where setup still fails, the
+fixture clears the course's override, so a flag-on course with no roles no longer
+locks its own author out of the next attempt. Other callers of `assignRole` are
+not retried.
 
 ## Epic 14 — LMS learner completion findings (2026-09-23)
 
