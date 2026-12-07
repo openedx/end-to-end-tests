@@ -346,9 +346,10 @@ deployment-agnostic and stable.
   browser and holds the lock for the whole test (its `page.request` is the same
   session, used for the content-tagging API and cleanup; `competencyTaxonomyAdmin`
   wraps it). Other fixtures take the lock only briefly: `workerTaxonomy`,
-  `authoringTaxonomy` and `competencyTaxonomySeeder` for each seed and
-  teardown, and `staffTaxonomyColleague` through `adminLms` for each staff
-  grant and revoke.
+  `authoringTaxonomy` and `competencyTaxonomySeeder` for each seed and teardown,
+  `competencyAdminApi` for each `asAdmin` call an API-only `@competencies` case
+  makes, and `staffTaxonomyColleague` through `adminLms` for each staff grant and
+  revoke.
   A read-only check of a Competency taxonomy needs no admin in the test.
   `competencyTree` and `competencyScrollTree` hand it a taxonomy that the worker
   fixtures `seededCompetencyTree` and `seededCompetencyScrollTree` seeded once,
@@ -357,7 +358,9 @@ deployment-agnostic and stable.
   makes it visible.
   Never combine `taxonomyAdmin` with any of them in one test — the lock is not
   reentrant and the two deadlock; the taxonomy-page cases seed their own
-  taxonomies through the UI or through `taxonomyAdmin.seed`.
+  taxonomies through the UI or through `taxonomyAdmin.seed`. For the same reason,
+  never call `competencyAdminApi.asAdmin` while the test holds the lock some other
+  way, or take the lock inside an `asAdmin` call.
 
 - **`object_tags` is the tag oracle.** The UI drives the tag drawer; the
   `content_tagging/v1/object_tags/` API decides whether a tag stuck. A course is

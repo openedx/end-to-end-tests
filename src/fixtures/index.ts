@@ -977,6 +977,16 @@ export interface TestFixtures {
    */
   competencyTaxonomyAdmin: TaxonomyAdmin;
   /**
+   * Admin API calls for API-only cases tagged `@competencies`: the suite org and
+   * `asAdmin`, which holds the admin lock for each call only, so a test waits for the lock
+   * only while it does admin work. Runs the same checks as {@link competencyTaxonomyAdmin}
+   * before it takes the lock: skips like it without an admin or the `taxonomies`
+   * capability, refuses an untagged test, and fails when the content-tagging API serves no
+   * `taxonomy_type`. Cases that drive the taxonomy pages use
+   * {@link competencyTaxonomyAdmin} instead.
+   */
+  competencyAdminApi: CompetencyAdminApi;
+  /**
    * The taxonomy pages on the worker author's own browser, for cases where a
    * user without staff rights drives the taxonomy screens (that user's taxonomy
    * list is empty, so there is no list page object). Takes the author's
@@ -1184,6 +1194,21 @@ export interface OraUnit {
 export interface UploadAgreements {
   readonly gating: AgreementGating;
   readonly types: readonly string[];
+}
+
+/**
+ * What {@link TestFixtures.competencyAdminApi} hands a spec: the suite org and a way to run
+ * admin API calls.
+ */
+export interface CompetencyAdminApi {
+  /** The content org taxonomies are assigned to (whose courses' drawers list them). */
+  readonly org: string;
+  /**
+   * Runs `work` on a new admin API session signed in to Studio, under the admin lock for
+   * the call only, and disposes the session afterwards. The lock is not reentrant, so
+   * `work` must not take it again.
+   */
+  asAdmin<T>(work: (admin: APIRequestContext) => Promise<T>): Promise<T>;
 }
 
 /** What {@link TestFixtures.taxonomyAdmin} hands a spec: the admin's taxonomy pages and API session. */
@@ -2301,6 +2326,25 @@ async function authorCompetencyTree(
     );
   }
   return { taxonomy, competency, request };
+}
+
+/**
+ * Fails the test when the content-tagging API serves no `taxonomy_type`, where a
+ * `competencies` declaration against such a backend would otherwise surface as
+ * `storedType: undefined` after a poll timeout. An empty taxonomy list proves nothing
+ * either way and passes.
+ */
+async function requireTaxonomyTypeServed(
+  request: APIRequestContext,
+  config: AppConfig,
+): Promise<void> {
+  const { taxonomies } = await listTaxonomies(request, config);
+  if (taxonomies[0] !== undefined && taxonomies[0].taxonomyType === undefined) {
+    throw capabilityContradicted(
+      'competencies',
+      'the content-tagging API serves no `taxonomy_type`',
+    );
+  }
 }
 
 /**
@@ -4817,14 +4861,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   competencyTaxonomyAdmin: async ({ taxonomyAdmin, config }, use, testInfo) => {
     requireCapabilityTag(testInfo, 'competencies');
-    const { taxonomies } = await listTaxonomies(taxonomyAdmin.request, config);
-    if (taxonomies[0] !== undefined && taxonomies[0].taxonomyType === undefined) {
-      throw capabilityContradicted(
-        'competencies',
-        'the content-tagging API serves no `taxonomy_type`',
-      );
-    }
+    await requireTaxonomyTypeServed(taxonomyAdmin.request, config);
     await use(taxonomyAdmin);
+  },
+
+  competencyAdminApi: async ({ playwright, config }, use, testInfo) => {
+    requireCapabilityTag(testInfo, 'competencies');
+    const org = requireTaxonomyAdmin(config);
+    const asAdmin = <T>(work: (admin: APIRequestContext) => Promise<T>): Promise<T> =>
+      withStudioAdminRequest(playwright, config, work);
+    await asAdmin((admin) => requireTaxonomyTypeServed(admin, config));
+    await use({ org, asAdmin });
   },
 
   authorTaxonomyPages: async ({ page, config, studioAuthorSession }, use) => {
