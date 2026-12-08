@@ -1760,6 +1760,23 @@ tag-assignment tests leave ObjectTags behind, and on a stack where those
 accumulate, a taxonomy delete can exceed the client's 15 s `TIMEOUTS.action`. A
 fresh CI database is not affected.
 
+### `TAG-008` — the tag row actions menu items cannot be told apart
+
+**Where:** the authoring MFE's taxonomy detail page, the actions menu of a tag row
+(`src/taxonomy/tag-list/Actions.tsx`), read in the local checkout on 2026-11-29.
+
+**What happens:** the toggle has an id (`dropdown-toggle-for-tag-<id>`), but the menu's
+three `Dropdown.Item`s ("Add subtag", "Rename", "Delete") carry no id, name, role or other
+attribute that tells one from another. Their labels are localized, so a locator cannot use
+them.
+
+**Coverage impact:** open, not filed, not asserted. `renameTag()` in
+`src/pages/studio/taxonomies/taxonomy-detail.page.ts` picks Rename as the second item of the
+open menu, so a reordered or extended menu would click the wrong item.
+
+**Upstream ask:** a structural marker on each item rather than a test id, for example an
+`id` per item in the shape of the toggle's `dropdown-toggle-for-tag-<id>`.
+
 ### The upload-agreement bump raced its own acceptance (suite-side)
 
 **Where:** `tests/studio/files/agreements.spec.ts` TC-00505, measured 2026-09-22.
@@ -3496,20 +3513,3 @@ Moved to the "Cases needing a manual check" table in
 [`coverage_gaps.md`](coverage_gaps.md#cases-needing-a-manual-check), one row per
 case. That table is what the BTR sheet's manual-check column is built from, so
 it is the only copy.
-
-### `TAG-008` — the tag row actions menu items cannot be told apart
-
-**Where:** the authoring MFE's taxonomy detail page, the actions menu of a tag row
-(`src/taxonomy/tag-list/Actions.tsx`), read in the local checkout on 2026-11-29.
-
-**What happens:** the toggle has an id (`dropdown-toggle-for-tag-<id>`), but the menu's
-three `Dropdown.Item`s ("Add subtag", "Rename", "Delete") carry no id, name, role or other
-attribute that tells one from another. Their labels are localized, so a locator cannot use
-them.
-
-**Coverage impact:** open, not filed, not asserted. `renameTag()` in
-`src/pages/studio/taxonomies/taxonomy-detail.page.ts` picks Rename as the second item of the
-open menu, so a reordered or extended menu would click the wrong item.
-
-**Upstream ask:** a structural marker on each item rather than a test id, for example an
-`id` per item in the shape of the toggle's `dropdown-toggle-for-tag-<id>`.

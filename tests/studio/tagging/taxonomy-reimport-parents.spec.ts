@@ -5,6 +5,7 @@ import { only } from '../outline/outline-helpers';
 import {
   COMPETENCY_SETS,
   appliedValues,
+  clearObjectTagsBestEffort,
   competencyImportFile,
   deleteTaxonomiesBestEffort,
   internalIdOf,
@@ -308,6 +309,7 @@ test.describe(
     }) => {
       const unit = only(ownSection.units).usageKey;
       const created: number[] = [];
+      const applied: { objectId: string; taxonomyId: number }[] = [];
       try {
         const { taxonomy, tags: before } = await competencyAdminApi.asAdmin((admin) =>
           seedCompetencyTaxonomy(admin, config, created, {
@@ -316,6 +318,7 @@ test.describe(
             org: competencyAdminApi.org,
           }),
         );
+        applied.push({ objectId: unit, taxonomyId: taxonomy.id });
         await setObjectTags(authorRequest, config, unit, taxonomy.id, ['Child One', 'Child Three']);
 
         const after = await competencyAdminApi.asAdmin(async (admin) => {
@@ -336,6 +339,7 @@ test.describe(
         const counts = await fetchObjectTagCounts(authorRequest, config, [unit]);
         expect(tagCountFor(counts, unit)).toBe(2);
       } finally {
+        await clearObjectTagsBestEffort(authorRequest, config, applied);
         await competencyAdminApi.asAdmin((admin) =>
           deleteTaxonomiesBestEffort(admin, config, created),
         );
