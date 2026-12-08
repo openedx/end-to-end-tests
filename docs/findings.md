@@ -17,57 +17,48 @@ around and why.
 Nothing here is filed automatically. Findings are written up as they are
 measured, and issues are opened by hand from them.
 
+This log holds the findings that are still open. A finding that is no longer
+open — fixed upstream, resolved as by design, superseded, or not reproduced —
+moves, index row and write-up together, to
+[`findings_resolved.md`](findings_resolved.md). It keeps its ID there, so an ID
+quoted in a test or a comment that is not in the table below is in that one.
+
 | ID          | Repo / target                                            | Status                                                                         |
 | ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `DEMO-001`  | `openedx/openedx-demo-course`                            | open, `fixme` in `discovery.spec.ts`                                           |
 | `LEARN-001` | `openedx/frontend-app-learning`                          | open, `fixme` in `outline.spec.ts`                                             |
 | `PLAT-001`  | `openedx/edx-platform` (completion-on-view)              | **filed**  - [#459](https://github.com/openedx/completion/issues/459), blocks the 100%-completion crawl                                         |
 | `PLAT-002`  | `openedx/edx-platform` (video handlers) + `overhangio/tutor` (demo transcripts) | **filed** - [#39211](https://github.com/openedx/openedx-platform/issues/39211), still open; the Tutor half is **fixed** (2026-10-15) — [tutor#1506](https://github.com/overhangio/tutor/issues/1506) closed by [tutor#1507](https://github.com/overhangio/tutor/pull/1507) (tracked here as [#115](https://github.com/openedx/end-to-end-tests/issues/115)), no `fixme` — playback is not asserted |
-| `PLAT-003`  | `openedx/edx-platform` / `frontend-app-learning` (video) | **superseded** — HTML5 videos are drivable (issue #41); `fixme` lifted, only YouTube-only videos remain out of reach |
-| `DEMO-002`  | `openedx/openedx-demo-course`                            | **resolved — not a content defect** (2026-10-13); suite-side: import an answer key |
 | `CAT-160`   | `openedx/frontend-app-catalog`                           | **filed** — [#160](https://github.com/openedx/frontend-app-catalog/issues/160) |
 | `CAT-161`   | `openedx/frontend-app-catalog`                           | **filed** — [#161](https://github.com/openedx/frontend-app-catalog/issues/161) |
 | `BASE-001`  | `openedx/frontend-base` (shell header/footer)            | open, `test.fail` in `discovery.spec.ts`, gated `@frontend-base`               |
 | `RBAC-001`  | `openedx/frontend-app-admin-console`                     | open, shapes every anchor in `selectors/admin-console.ts`                      |
 | `RBAC-002`  | `openedx/openedx-authz`                                  | **duplicate** - [openedx-authz#347](https://github.com/openedx/openedx-authz/issues/347) (tracked here as [#127](https://github.com/openedx/end-to-end-tests/issues/127)), `fixme` in `team-members.spec.ts` (TC-00568) |
-| `RBAC-003`  | `openedx/frontend-app-admin-console`                     | **resolved — by design** (2026-11-10): hidden legacy roles show their role key; [frontend-app-admin-console#259](https://github.com/openedx/frontend-app-admin-console/issues/259) closed (tracked here as [#138](https://github.com/openedx/end-to-end-tests/issues/138)); TC-00619's role test is `disputed` on `main`, an expected failure on `verawood` (empty cell) |
-| `RBAC-004`  | `openedx/frontend-app-admin-console`                     | **resolved — by design** (2026-10-13), test plan: [wg-build-test-release#619](https://github.com/openedx/wg-build-test-release/issues/619) (tracked here as [#137](https://github.com/openedx/end-to-end-tests/issues/137)); TC-00440/00441/00443 asserted against what it does render |
 | `RBAC-005`  | `openedx/paragon` (`Pagination`'s Next button), seen in the admin console | **filed** - [paragon#4499](https://github.com/openedx/paragon/issues/4499) (tracked here as [#149](https://github.com/openedx/end-to-end-tests/issues/149)), pager located by position instead |
 | `RBAC-006`  | `openedx/frontend-app-admin-console`                     | open, three axe rules baselined for console scans                              |
-| `RBAC-007`  | `openedx/openedx-authz` + console                        | **filed** - [openedx-authz#526](https://github.com/openedx/openedx-authz/issues/526) (tracked here as [#126](https://github.com/openedx/end-to-end-tests/issues/126)) — **resolved on `main`** (openedx-authz#543, ≥ 2.0.0); `verawood` (1.23.0) still allows it. TC-00567's API test is gated `rbac-self-revoke-guard` |
 | `RBAC-008`  | `openedx/frontend-app-admin-console`                     | **filed** - [frontend-app-admin-console#260](https://github.com/openedx/frontend-app-admin-console/issues/260) (tracked here as [#139](https://github.com/openedx/end-to-end-tests/issues/139)), regression on `main`; TC-00442 gated on `rbac-error-view-action` |
-| `RBAC-009`  | `openedx/frontend-app-admin-console`                     | **resolved — does not reproduce on `main`** (2026-10-13); a11y residue split out as `RBAC-018`; TC-00569's scroll case rewritten for the new layout (2026-11-23) |
 | `RBAC-018`  | `openedx/frontend-app-admin-console` (matrix row labels are not row headers) | open, not asserted — found while re-checking `RBAC-009` |
 | `RBAC-019`  | `openedx/frontend-app-admin-console` (Roles and Permissions tab lists roles; the matrix moved to each role's Comparison tab) | open — a redesign, not a defect; runtime `test.fail` on all four TC-00569 tests where the tab shows the roles list (`PermissionsMatrix.replacedByRolesList`), until they are rewritten for the role page |
-| `RBAC-010`  | BTR test plan (TC-00573 draft clause)                    | **resolved** — by design: `view_library` serves drafts to every role; [wg#618](https://github.com/openedx/wg-build-test-release/issues/618) (tracked here as [#120](https://github.com/openedx/end-to-end-tests/issues/120)), `disputed` sibling on TC-00573 |
 | `RBAC-011`  | `openedx/frontend-app-authoring`                         | **filed** - [frontend-app-authoring#3310](https://github.com/openedx/frontend-app-authoring/issues/3310) (tracked here as [#132](https://github.com/openedx/end-to-end-tests/issues/132)), asserted as a 403 on the offered action (TC-00572) |
 | `RBAC-012`  | sheet vs platform (`openedx-authz` roles)                | open, platform's model asserted on TC-00571                                    |
 | `RBAC-013`  | `openedx/frontend-app-authoring`                         | **filed** - [frontend-app-authoring#3311](https://github.com/openedx/frontend-app-authoring/issues/3311) (tracked here as [#133](https://github.com/openedx/end-to-end-tests/issues/133)), `test.fail` sibling on TC-00575 |
-| `RBAC-014`  | `openedx/frontend-app-admin-console`                     | **fixed on `main`** (2026-11-24) - [frontend-app-admin-console#258](https://github.com/openedx/frontend-app-admin-console/issues/258) closed (tracked here as [#136](https://github.com/openedx/end-to-end-tests/issues/136)); still present on `verawood`, where TC-00620's console removal runs as an expected failure and TC-00577's skips (`rbac-console-next`) |
 | `RBAC-015`  | `openedx/edx-platform` / `openedx-authz`                 | **filed** - [authz#521](https://github.com/openedx/openedx-authz/issues/521) (tracked here as [#118](https://github.com/openedx/end-to-end-tests/issues/118)), `test.fail` on TC-00640 |
-| `RBAC-016`  | BTR test plan (TC-00632 expectation)                     | **resolved** — by design: re-runs never copied the team; [wg#617](https://github.com/openedx/wg-build-test-release/issues/617) (tracked here as [#119](https://github.com/openedx/end-to-end-tests/issues/119)), TC-00632 marked `disputed` |
-| `RBAC-017`  | `openedx/frontend-app-admin-console` (`verawood`)        | **filed** — [wg#609](https://github.com/openedx/wg-build-test-release/issues/609), fixed on `main`; gates `rbac-console-next` |
 | `AUTH-004`  | `openedx/frontend-app-authoring`                         | open, not asserted — Help topics are, their doc links are not                  |
 | `AUTH-005`  | `openedx/frontend-app-authoring` (outline card selection is mouse-only) | open, not asserted — **narrowed** (2026-11-23): a card's row is focusable and selects on Enter, but has no role or name |
 | `AUTH-006`  | `openedx/frontend-app-authoring` (outline sidebar menu, `verawood` only) | open, not filed — worked around: TC-00485 reloads the outline before Move Up; not present on `main` |
 | `AUTH-007`  | `openedx/frontend-app-authoring` (sidebar at narrow widths, `verawood` only) | open, not filed — TC-00482's no-sideways-scroll case runs on `main` only (`studio-sidebar-narrow-layout`); not present on `main` |
 | `BASE-002`  | `openedx/frontend-base` (shell header)                   | open, no `fixme` — worked around by selector                                   |
 | `PLAT-004`  | `openedx/edx-platform` (`login_session`)                 | open, no `fixme` — the suite no longer makes the call                          |
-| `TUTOR-001` | `overhangio/tutor` (+ any plugin setting the old key)    | **fixed upstream** (2026-09-25) — [tutor#1477](https://github.com/overhangio/tutor/pull/1477) merged; a plugin still setting only the `FEATURES` key is still ignored; no `fixme` — handled by the `catalog-search` capability |
 | `STUDIO-001` | `openedx/edx-platform` (`create_new_course`)            | **filed** - [#569](https://github.com/openedx/edx-organizations/issues/569), `fixme` in `tests/studio/bootstrap.spec.ts` — worked around in `ensureCourse` |
-| `PLAT-005`  | `openedx/edx-search` (`delete_course` → search index)  | **resolved on `main`** — [edx-search#283](https://github.com/openedx/edx-search/pull/283) in 5.0.3 (tracked here as [#117](https://github.com/openedx/end-to-end-tests/issues/117)); `verawood` still pins 5.0.0; no `fixme` — operator-side command |
 | `STUDIO-002` | `openedx/edx-platform` (`create_new_course` org enforcement) | **filed** - [#39084](https://github.com/openedx/openedx-platform/issues/39084), `fixme` in `tests/studio/home/create-course.spec.ts`                     |
 | `STUDIO-003` | `openedx/frontend-app-course-authoring` (course outline a11y) | open, per-screen a11y tolerance in `tests/studio/home/create-course.spec.ts`  |
 | `STUDIO-004` | `openedx/frontend-app-course-authoring` (grading page a11y) | open, per-screen a11y tolerance in `tests/studio/settings/grading.spec.ts`  |
 | `PLAT-006`  | `openedx/edx-platform` (`course_details` PUT, `self_paced`)  | **filed** - [#39094](https://github.com/openedx/openedx-platform/issues/39094), fix PR [#39328](https://github.com/openedx/openedx-platform/pull/39328) open, no `fixme` — worked around in `updateCourseDetails`                      |
-| `STUDIO-005` | `openedx/edx-platform` (`/api/enrollment/v1/course` read staleness) | **resolved** — by design: a 60 s cache (`ENROLLMENT_COURSE_DETAILS_CACHE_TIMEOUT`); suite reads Studio `course_details` instead; TC-00298/TC-00299 pass |
-| `STUDIO-006` | `openedx/frontend-app-course-authoring` (certificates page empty without a cert-bearing mode) | **resolved — does not reproduce** (2026-10-13): the page explains the missing mode; suite still adds an `honor` mode for the form; TC-00275/276/279 pass |
 | `STUDIO-007` | `openedx/frontend-app-course-authoring` (Import dropzone's file input has no label) | open, no `fixme` — a11y `label` baselined on the `studio-import` scan only; TC-00309 passes; `label` is also baselined on the `studio-competency-import-upload` scan |
 | `STUDIO-008` | `openedx/frontend-app-course-authoring` (Custom Pages draggable list is a `<ul>` of `<div>`s) | open, no `fixme` — a11y `list` baselined on the `studio-custom-pages` scan only; TC-00237 passes |
 | `PLAT-007`  | `openedx/edx-platform` (Blocks API on a not-yet-started course) | **filed** - [#39115](https://github.com/openedx/openedx-platform/issues/39115), fix PR [#39167](https://github.com/openedx/openedx-platform/pull/39167) open, `fixme` planned in Epic 8 `future-dated.spec.ts` — learner readings use `course_metadata` instead |
 | `PLAT-008`  | `openedx/edx-platform` (subsection gating by completion) | **filed** - [#39114](https://github.com/openedx/openedx-platform/issues/39114), `test.fail` in `tests/studio/outline/gating.spec.ts` (TC-00160)              |
 | `LIB-001`   | `openedx/edx-platform` (`delete_library`, content libraries v2) | **filed** - [#39117](https://github.com/openedx/openedx-platform/issues/39117), fix PR [#39214](https://github.com/openedx/openedx-platform/pull/39214) open, found in the Epic 10 probe — the per-test seeded libraries cannot be torn down; teardown is best effort |
-| `LIB-002`   | `openedx/frontend-app-course-authoring` (course "Review Content Updates" tab) | **resolved — by design** (2026-10-13): async link creation, not a defect; TC-00348 uses a fresh course + reload-poll, TC-00346 uses the unlagged unit-page path |
 | `LIB-003`   | `openedx/frontend-app-authoring` (library components page, `target-size` after publish) | open, no `fixme` — baselined on the `library-components` scan only; CI `main` only; TC-00321 passes |
 | `LIB-005`   | `openedx/frontend-app-authoring` (library MFE controls distinguishable only by localized labels or position) | **filed** - [frontend-app-authoring#3309](https://github.com/openedx/frontend-app-authoring/issues/3309) (tracked here as [#131](https://github.com/openedx/end-to-end-tests/issues/131)), no `fixme` — anchors are Paragon event keys, `name`/`id` attributes and positions; every positional action waits for the request it must cause |
 | `LIB-004`   | `openedx/frontend-app-authoring` (library MFE: five serious axe rules) | open, no `fixme` — baselined as `LIBRARY_A11Y_BASELINE` on the library scans only |
@@ -76,7 +67,6 @@ measured, and issues are opened by hand from them.
 | `INSTR-001` | `openedx/frontend-app-instructor` (controls distinguishable only by localized labels or position)    | **filed** - [frontend-app-instructor-dashboard#257](https://github.com/openedx/frontend-app-instructor-dashboard/issues/257) (tracked here as [#134](https://github.com/openedx/end-to-end-tests/issues/134)), no `fixme` — selectors anchor on roles and structure
 | `INSTR-002` | `openedx/edx-platform` (report generation returns no task id) | **filed** - [#39209](https://github.com/openedx/openedx-platform/issues/39209) (tracked here as [#114](https://github.com/openedx/end-to-end-tests/issues/114)), fix PR [#39216](https://github.com/openedx/openedx-platform/pull/39216) open, no `fixme` — the suite polls the report list instead
 | `INSTR-003` | `openedx/edx-platform` (`grading-config` is an HTML dump)     | **filed** - [#39212](https://github.com/openedx/openedx-platform/issues/39212) (tracked here as [#116](https://github.com/openedx/end-to-end-tests/issues/116)), no `fixme` — the suite reads the grading policy API instead
-| `INSTR-004` | `openedx/edx-platform` (course-home dates API omits a graded subsection) | **resolved** — by design: assignment dates are gated on the `course_experience.relative_dates` flag (default off); date extensions are asserted through `progress`
 | `INSTR-005` | `openedx/frontend-app-instructor` (prohibited ARIA attribute) | open, no `fixme` — baselined on the instructor scans only
 | `NOTIF-001` | `openedx/edx-platform` (`v3/configurations/` PUT, e-mail cadence) | **filed** - [openedx-platform#39221](https://github.com/openedx/openedx-platform/issues/39221) (tracked here as [#121](https://github.com/openedx/end-to-end-tests/issues/121)), no `fixme` — the client always sends `notification_channel`
 | `NOTIF-002` | `edx-ora2` (staff grader `initialize` as a learner)           | **filed** - [edx-ora2#2460](https://github.com/openedx/edx-ora2/issues/2460) (tracked here as [#129](https://github.com/openedx/end-to-end-tests/issues/129)), no `fixme` — not asserted; the suite only calls it as staff
@@ -95,24 +85,16 @@ measured, and issues are opened by hand from them.
 | `LMS-001`   | `openedx/edx-platform` (legacy course Bookmarks page breadcrumb link) | open, no `fixme` — `link-in-text-block` baselined on the `course-bookmarks` scan only
 | `LEARN-003` | `openedx/frontend-app-learning` (course tabs overflow a phone screen) | open, expected failure on TC-00056's "fits the screen" test; page-object workaround for the tray's collapse click
 | `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning is a frontend app and Discussions a legacy MFE) | open — by design until [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387); runtime `test.fail` on TC-00029 and TC-00053 where the unit page renders in the shell (`discussionsSidebarDefect`) |
-| `EXAM-001`  | `openedx/frontend-lib-special-exams` 5.0.0 (CommonJS build bundles a second React Query; learning MFE crashes on `main`) | **fixed** in 5.0.1 (2026-10-16) - [frontend-lib-special-exams#178](https://github.com/openedx/frontend-lib-special-exams/issues/178) (tracked here as [#148](https://github.com/openedx/end-to-end-tests/issues/148)); was a `main`-only regression from 2026-10-15, no `fixme`
-| `NOTES-001` | `openedx/edx-platform` / `openedx/xblocks-contrib` (HTML blocks not annotatable) | **fixed on `master`** (2026-12-03) - [openedx-platform#39223](https://github.com/openedx/openedx-platform/issues/39223) closed by [#38748](https://github.com/openedx/openedx-platform/pull/38748) (tracked here as [#123](https://github.com/openedx/end-to-end-tests/issues/123)); `test.fail` on TC-00038's take-a-note test stays until the fix is re-measured on `main`
 | `FOOTER-001` | `openedx/frontend-component-footer` (no legal / copyright line) | open, no `fixme` — TC-00063 and TC-00064 run only where the shell renders the footer (`@frontend-base`)
 | `DEMO-003`  | `openedx/edx-platform` (no effort estimates for courses with external videos) | **filed** - [openedx-platform#39224](https://github.com/openedx/openedx-platform/issues/39224) (tracked here as [#124](https://github.com/openedx/end-to-end-tests/issues/124)), no `fixme` — TC-00027 runs on a video-free course of the suite's own
-| `CERT-002`  | `openedx/edx-platform` (certificate web view 500 without a marketing site; regression on `master`) | **fixed on `master`** (2026-10-20) - [openedx-platform#39222](https://github.com/openedx/openedx-platform/issues/39222) closed, fix [#39247](https://github.com/openedx/openedx-platform/pull/39247) merged (tracked here as [#122](https://github.com/openedx/end-to-end-tests/issues/122)); TC-00033's render test gated on `certificate-web-view`, still undeclared on `main` until the fix is re-measured there
 | `PROF-002`  | `openedx/frontend-app-profile` (no certificate-visibility control, wg#582) | **filed** — [wg#582](https://github.com/openedx/wg-build-test-release/issues/582), `test.fail` + `knownGap` on TC-00067's UI test
 | `PROF-003`  | `openedx/frontend-app-profile` (empty country list, wg#575)   | **filed** — [wg#575](https://github.com/openedx/wg-build-test-release/issues/575), `test.fail` on TC-00068's add-a-location test
 | `PROF-004`  | `openedx/frontend-app-profile` (unnamed icon buttons at phone width) | open, no `fixme` — `button-name` baselined on the profile scans only (`PROFILE_A11Y_BASELINE`)
 | `INSTR-006` | `openedx/frontend-app-instructor` (filter selects unnamed)    | open, no `fixme` — baselined on the instructor scans only
 | `INSTR-007` | `openedx/edx-platform` (problem-responses report fails silently) | **filed** - [#39119](https://github.com/openedx/openedx-platform/issues/39119), no `fixme` — the spec waits for the Blocks API before generating
-| `INSTR-008` | `openedx/edx-platform` (TC-00522, wg-build-test-release#608)  | **not reproduced** — case committed green on both targets
-| `LIB-006`   | `openedx/frontend-app-authoring` (TC-00422, wg-build-test-release#604) | **not reproduced** — case committed green on both targets
 | `AUTH-001`  | `openedx/frontend-app-authoring` (Verawood sidebar a11y)      | open, no `fixme` — baselined as `SIDEBAR_A11Y_BASELINE` on the sidebar scans only
 | `AUTH-002`  | `openedx/frontend-app-authoring` (unit card not selectable from the outline) | open, **worked around** (2026-11-23): no mouse target on `main` at any width, but the unit's row selects on Enter; TC-00489 drives that, at a wide viewport for `verawood`'s header strip |
-| `AUTH-003`  | `openedx/frontend-app-authoring` (TC-00491/00496, wg-build-test-release#587/#578) | **not reproduced** — all three cases committed green on both targets
-| `TAG-001`   | `openedx/edx-platform` (author tagging its own course)        | **resolved** — no defect; the earlier 403 was a pre-migration course
 | `TAG-002`   | `openedx/frontend-app-authoring` (outline tag counts, wg-build-test-release#592) | **filed** (card badge) - [frontend-app-authoring#3308](https://github.com/openedx/frontend-app-authoring/issues/3308) (tracked here as [#130](https://github.com/openedx/end-to-end-tests/issues/130)), fix PR [frontend-app-authoring#3353](https://github.com/openedx/frontend-app-authoring/pull/3353) open; course-level field **by design**; no `fixme` — the drawer cases assert the API, never the badge
-| `FILES-001` | `openedx/frontend-app-authoring` (TC-00137, frontend-app-authoring#3096) | **not reproduced** — case committed green on both targets
 | `FILES-002` | browser policy, not a product defect                          | open, no `fixme` — clipboard unreadable on `http`; the copied text is read through a recording stand-in for `navigator.clipboard`
 | `FILES-003` | `openedx/frontend-app-authoring` (Files table ARIA)           | open, no `fixme` — `aria-allowed-attr` baselined on the `studio-files` scan only |
 | `FILES-004` | `openedx/frontend-app-authoring` (Files search, TC-00136)      | open, not filed — sheet wording: TC-00136's separate-words test asserts the substring search and is marked `disputed`; a term with a space that is one substring of the name is verified |
@@ -130,12 +112,9 @@ measured, and issues are opened by hand from them.
 | `PLAT-011`  | `openedx/openedx-platform` (problem previews: MathJax renders an empty math element as an unlabelled `svg[role=img]`) | open, no `fixme` — the in-context Analytics scans cover only their panel; no other scan reaches a problem preview yet
 | `INSTR-009` | `openedx/edx-platform` + `openedx/frontend-app-instructor-dashboard` (allowance Delete: numeric id ignored, failure shown as success) | **filed** - [openedx-platform#39228](https://github.com/openedx/openedx-platform/issues/39228) and [frontend-app-instructor-dashboard#258](https://github.com/openedx/frontend-app-instructor-dashboard/issues/258) (tracked here as [#135](https://github.com/openedx/end-to-end-tests/issues/135)), `test.fail` on TC-00541's delete test
 | `COMMS-001` | `openedx/frontend-app-communications` (TinyMCE message editor ARIA) | open, no `fixme` — two rules baselined on the `communications-bulk-email` scan only (`COMMUNICATIONS_A11Y_BASELINE`)
-| `XBLOCK-002` | `openedx/RecommenderXBlock` 5.0.0 (`verawood`): the Studio editor shows defaults, not the saved settings | **resolved on `main`** — duplicate of [RecommenderXBlock#135](https://github.com/openedx/RecommenderXBlock/issues/135), fixed in 5.1.0 (tracked here as [#125](https://github.com/openedx/end-to-end-tests/issues/125)); `verawood` still pins 5.0.0; TC-00132 gated on `recommender-studio-settings`, declared for `main` only
 | `XBLOCK-001` | `openedx/RecommenderXBlock` (learner view loads its scripts from public CDNs) | **filed** - [RecommenderXBlock#153](https://github.com/openedx/RecommenderXBlock/issues/153) (tracked here as [#154](https://github.com/openedx/end-to-end-tests/issues/154)), no `fixme` — TC-00131 is judged in the Studio preview, where the block's markup is server-rendered
-| `ASPECTS-SEC-001` | `openedx/platform-plugin-aspects` (any signed-in user could get a Superset guest token) | **fixed** — [GHSA-hm6j-7x8q-5hqw](https://github.com/openedx/platform-plugin-aspects/security/advisories/GHSA-hm6j-7x8q-5hqw); TC-00552 asserts a learner is refused
 | `ASPECTS-001` | `openedx/frontend-app-aspects`, `openedx/frontend-plugin-aspects` (Reports tab and in-context controls distinguishable only by classes, labels or position) | open, shapes every anchor in `selectors/instructor-reports.ts` and `selectors/studio-analytics.ts`
 | `ASPECTS-005` | `openedx/tutor-contrib-aspects` (Course Comparison assets: Run Metrics "More details" files the org under the Course Run filter's id) | open, no `fixme` — TC-00559 asserts the link names the course and run
-| `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **fix merged** (2026-10-14) — [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177); `fixme` on TC-00548 (the outcome is timing-dependent) stays until a stack running the fix is measured
 | `ASPECTS-010` | `openedx/aspects-dbt` (`dim_learner_last_response` joins block names at insert time) | open, no `fixme` — TC-00547 finds its row by the problem's usage key
 | `ASPECTS-011` | `apache/superset` 6.0.0 (tutor-contrib-aspects 4.x): row-level security aliases a filtered table as `schema.table`, so Course Comparison's video counts fail for course staff | open, gated — TC-00554's video-count case needs `analytics-staff-video-counts` (CI declares it: both releases run Superset 6.1)
 | `ASPECTS-012` | `openedx/aspects-dbt` (`dim_most_recent_enrollment`: a ReplacingMergeTree with no version, read without `FINAL`) | open, no `fixme` — TC-00553 and TC-00545 no longer give a learner two enrollment events
@@ -200,66 +179,6 @@ npx playwright test tests/lms/catalog/discovery.spec.ts \
 screen via `additionalBaseline` so it can still gate the rest of the page, and a
 dedicated `fixme` test asserts the untolerated behaviour. Drop that `fixme` and
 the `additionalBaseline` entry together once the content is fixed.
-
-### `DEMO-002` — answers are discoverable for only one graded subsection, so a passing grade is out of reach
-
-**Where:** `course-v1:OpenedX+DemoX+DemoCourse`, problem `showanswer` settings.
-
-**Corrected from an earlier reading.** An initial probe looked for
-`button.show-answer` and found none, and concluded no problem offered Show Answer.
-That selector is wrong — the control is `button.show` (label in `.show-label`) —
-and the setting is genuinely present on some problems. The modulestore is the
-authority; read from the published branch:
-
-| `showanswer` | Problems | Effect                                                                                                         |
-| ------------ | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `always`     | 3        | Show Answer renders immediately                                                                                |
-| `never`      | 4        | never renders                                                                                                  |
-| unset        | 22       | inherits the course default (`finished`), and with `max_attempts` unset (unlimited) it never becomes reachable |
-
-So **3 of 29 problems** will reveal a correct answer. Verified in the browser on
-`3b8100660f...` ("Simple Numerical Input Problem"): `button.show` is present, and
-the revealed answer is written into `p.answer`.
-
-**The passing-grade conclusion still holds, for a different reason.** All three
-`always` problems sit in the **same** graded subsection:
-
-| Subsection                    | Assignment type | Weight | Points | Answers discoverable?             |
-| ----------------------------- | --------------- | ------ | ------ | --------------------------------- |
-| Basic Assessment Tools        | Basic           | 0.30   | 20     | **yes** — all 3 `always` problems |
-| Intermediate Assessment Tools | Intermediate    | 0.35   | 15     | no (unset → `finished`)           |
-| Advanced Assessment Tools     | Advanced        | 0.35   | 14     | no (ORA / LTI / custom-JS)        |
-
-The pass mark is 0.5. Scoring **100% of Basic still yields only 0.30 weighted**, so
-no honest strategy reaches a pass; the two subsections that would close the gap
-have no discoverable answers at all.
-
-**Suggested fix:** set `showanswer` to a learner-visible value (`always`, or
-`attempted` if the answer should follow an attempt) on the Intermediate problems as
-well — enough to make a pass reachable. That is also better demo-course behaviour
-in its own right: the course exists to demonstrate the platform's problem types,
-and a learner exploring it cannot currently see a worked answer for most of them.
-
-**Coverage impact:** TC-00031's passing-grade half is a `test.fixme` in
-`progress.spec.ts`, and the epic's "`is_passing == true`" criterion cannot be met
-on this course. The `revealAnswer()` path now exists on `ProblemBlock` and works,
-so the fixme lifts as soon as the content allows a pass.
-
-**Resolution (2026-10-13): not a content defect.** A learner who answers the
-problems passes: Basic (0.30) and Intermediate (0.35) alone clear the 0.5 mark,
-and `showanswer: finished` revealing an answer only after a correct one (with
-unlimited attempts and no due dates) is ordinary platform behaviour and a course
-author's choice. What is missing is an answer key in the suite, which only scores
-answers Show Answer reveals. One exists:
-[`bmtcril/demo_course_playwright`](https://github.com/bmtcril/demo_course_playwright)
-(Apache-2.0) solves every graded problem and reaches a passing grade
-(`UNIT_ANSWERS` in `tests/demo-course.spec.ts`, keyed by unit position; import it
-keyed by block usage key instead). Nothing is filed upstream; the `fixme` lifts
-when the suite carries that key.
-
-**Also recorded:** 2 of the 29 problems offer demand hints (`button.hint-button`,
-panel `.problem-hint .notification-hint`, `.is-hidden` toggled). Those anchors are
-confirmed and live in `src/config/selectors/capa.ts`.
 
 ---
 
@@ -356,41 +275,6 @@ The platform then lets edx-val's `TranscriptNotFoundError` escape as a 500, and
 volumes in the job services and closed tutor#1506 on 2026-10-15. The platform
 issue is still open, so a missing transcript file or API key still answers 500.
 
-### `PLAT-003` — video completion cannot be driven by a test
-
-**Note:** This finding is not quite correct, updated context is at:
-https://github.com/openedx/end-to-end-tests/issues/41
-
-**Resolution (2026-09-14):** the demo course's Jellyfish video is an HTML5 source
-(S3-hosted mp4), and the platform's player is plain JS around a `<video>` element,
-so a test can seek past `completionPercentage` and play; the block's own
-`publish_completion` follows. `VideoBlock.watchToEnd` does this, `completeUnit`
-drives HTML5 videos, and `unit-completion.spec.ts` asserts the block's completion
-through the Blocks API. The source bytes are served from a bundled WebM via
-`page.route`, so the S3 dependency is gone. The other ten demo videos are
-YouTube-only and remain not drivable; the 100%-completion `fixme` stays for ORA,
-LTI and custom-JS problems.
-
-**Finding:** there is no way for a test to complete a video block without
-watching it in real time.
-
-- The demo course's videos are **YouTube-hosted**, so the player lives in a
-  cross-origin iframe that a test cannot script — and any coverage built on it
-  depends on youtube.com, which an air-gapped installation will not have.
-- The page exposes no handle to the player: `window.VideoState[blockId]` exists
-  but is an empty object on this version, and the jQuery data on `.video` carries
-  metadata only, so there is nothing to call `seekTo` on.
-
-**Suggested fixes**, either of which unblocks it:
-
-1. ship a short **self-hosted HTML5 video** in the demo course, so a test can
-   drive a real `<video>` element and no third party is involved;
-2. expose the player state (or a completion-relevant hook) on the block element,
-   the way other blocks expose `data-` attributes.
-
-**Coverage impact:** TC-00022's third mechanism ("a unit with a video completes on
-watching") is a `test.fixme` in `unit-completion.spec.ts`.
-
 ### `CAT-160` — clear-search button needs two clicks (filed as catalog#160)
 
 Search field wrapper paints above the reset button; `elementFromPoint` at the
@@ -440,76 +324,6 @@ itself. `alt=""` alone is not enough — the link would still have no name.
 **Not caught until now** because the catalog specs failed earlier, on the missing
 search field (`TUTOR-001`), before reaching their accessibility gate.
 
-### `TUTOR-001` — every `FEATURES[...]` toggle Tutor sets is silently ignored
-
-**Status:** fixed upstream by
-[tutor#1477](https://github.com/overhangio/tutor/pull/1477), *"fix: set Open edX
-feature toggles as flat Django settings"*, merged 2026-09-25. Nothing to file;
-kept here because it explains two separate symptoms this suite hit, and because
-a plugin that still sets only the `FEATURES` key is still ignored.
-
-**Where:** `overhangio/tutor` on `main` (observed with
-`overhangio/openedx:22.0.2-main`), and any plugin patching the `FEATURES:` block
-of `lms.env.yml` (Tutor's `common-env-features` patch point).
-
-**Root cause:** edx-platform flattened the `FEATURES` dict into the Django
-settings namespace
-([openedx/edx-platform#37067](https://github.com/openedx/edx-platform/pull/37067)),
-so entries like `ENABLE_COURSE_DISCOVERY` are now plain settings. As tutor#1477
-puts it, assigning to `FEATURES[...]` from a downstream settings module "no longer
-has any effect, and the value silently stays at its default." Tutor still writes
-the old location, so its toggles — and any plugin's — are dropped without a
-warning.
-
-Measured in the running LMS:
-
-```
-FEATURES['ENABLE_COURSE_DISCOVERY'] = True     # Tutor/plugin sets this; nothing reads it
-settings.ENABLE_COURSE_DISCOVERY    = False    # authoritative; served to the MFEs
-FEATURES['SKIP_EMAIL_VALIDATION']   = True     # same story
-```
-
-**The two symptoms it produced here:**
-
-1. **No catalog search.** `GET /api/mfe_config/v1` reports
-   `ENABLE_COURSE_DISCOVERY: false` (the API reads the flat setting), and
-   `frontend-app-catalog` renders its search field and filters only when that is
-   `true`. So the catalog silently degrades to a plain paginated course list on an
-   install that believes course discovery is enabled.
-2. **`SKIP_EMAIL_VALIDATION` not applied**, so registered accounts stayed
-   inactive — which sent us looking for an account-provisioning bug that was not
-   there.
-
-A third symptom, found in Epic 14: `tutor-notes` sets `ENABLE_EDXNOTES` only
-in `FEATURES`, so on `main` the Notes tool stays off with the plugin enabled
-and its service running (`settings.ENABLE_EDXNOTES` is `False`, and the
-platform's notes checks read that). CI now sets it flat in the workflow's
-settings patch, as it does for course discovery.
-
-The pattern to watch for: a toggle that reads as enabled in
-`env/apps/openedx/config/lms.env.yml` but `False` in the running settings. Check
-the flat setting, not the `FEATURES` entry.
-
-**Status in this suite:** not a `fixme`, and no workaround in code. `catalog-search`
-is a declared capability, declared for **every** release in
-`.ci/openedx-releases.json` — search is meant to be on, so an install missing it
-should fail that coverage loudly rather than skip it. The specs that put search
-under test are tagged `@catalog-search` and assert the field is really present;
-every other catalog spec reaches its course through `locateCourseInCatalog`, which
-pages the list where there is no search field. Until tutor#1477 lands, a run
-against a stock install will fail the search-field test — which is the intended
-signal, not a suite bug.
-
-
-
-**Second instance (2026-09-10, Epic 8 probe):** `ENABLE_COURSEWARE_INDEX`. The
-CMS reads the top-level `settings.ENABLE_COURSEWARE_INDEX` (False on Tutor
-`main`) while Tutor sets only `FEATURES["ENABLE_COURSEWARE_INDEX"]` (True), so
-the outline's Reindex button and `course_index.reindex_link` disappear even for
-global staff and the catalog search index never sees new courses. Indexing is
-meant to be on by default; the suite's CI Tutor patch forces the top-level
-setting (and the guarded `FEATURES` key) alongside `ENABLE_COURSE_DISCOVERY`
-and `SKIP_EMAIL_VALIDATION`.
 ---
 
 # Epic 7 — findings log
@@ -629,53 +443,6 @@ controls, independent of authored content:
 the `checkA11y` call in `tests/studio/settings/grading.spec.ts`, so the same
 rules still fail on any other screen. Remove the tolerance when this lands.
 
-### `STUDIO-005` — the LMS enrollment-details read endpoint is stale after a window change
-
-**Resolution (2026-10-09):** by design, not filed. `get_course_enrollment_details`
-(`openedx/core/djangoapps/enrollments/api.py`) caches its result for
-`ENROLLMENT_COURSE_DETAILS_CACHE_TIMEOUT` (60 s) and nothing invalidates it, so a
-read in the minute before a change keeps the old window until the TTL expires. That
-explains the intermittency. No MFE in the `openedx` org reads this endpoint.
-
-**Corrected from an earlier reading.** This finding first claimed the authoring
-MFE's enrollment date field would not persist a *changed* value and that its time
-field ignored UTC, and both TC-00298 and TC-00299 were `test.fixme`. Both of those
-were **test-side**, not platform bugs, and are fixed:
-
-- The "changed value does not persist" symptom was a race in the page object: the
-  save was clicked before `react-datepicker` committed the just-typed date, so the
-  form serialized the previous value. It reproduced only under load. `commitDate`
-  now waits for the calendar to close (the commit's own DOM signal) before
-  returning, so a following save reads the settled value. Verified stable across
-  parallel runs.
-- The "time field is not UTC" symptom was the runner's local zone leaking in;
-  pinning the browser to UTC (`timezoneId: 'UTC'` in `playwright.config.ts`) makes
-  a time entered to the minute round-trip exactly.
-
-Both TC-00298 and TC-00299 now drive the enrollment window entirely through the
-MFE and pass.
-
-**What is real, and stays here:** the LMS enrollment-details read endpoint
-`GET /api/enrollment/v1/course/<key>` is **intermittently stale** for several
-seconds after an enrollment-window change. Measured on Tutor `main`, 2026-09-08:
-after a `PUT course_details` moved the window from a future to a past window,
-Studio's own `course_details` and the actual enrollment enforcement (a learner's
-`POST /api/enrollment/v1/enrollment`) both reflected the new window at once, but
-this read endpoint kept returning the previous window past a 5-second wait on some
-runs (and was fresh on others). It appears to be a cached/eventually-consistent
-read, not the authoritative source.
-
-**Suggested fix:** invalidate or shorten the cache on this endpoint when a course's
-enrollment dates change, so a read reflects a write promptly.
-
-**Coverage impact:** none, and no `fixme`. The Schedule & Details specs confirm a
-saved window on Studio's `course_details` (its prompt source of truth) and assert
-enforcement through a real enroll attempt, rather than polling this endpoint. The
-platform's refusal to move the enrollment start **forward** once a learner is
-enrolled is correct behavior (an enrolled learner cannot be stranded outside the
-window); TC-00298/TC-00299 order their one enrollment last so no window change
-follows it.
-
 ### `PLAT-006` — `PUT course_details` ignores `self_paced` unless `start_date` is in the body
 
 **Where:** `PUT /api/contentstore/v1/course_details/<key>`
@@ -711,48 +478,6 @@ platform's `can_toggle_course_pacing` rule — pacing may only change before the
 course starts — not this defect; the seed therefore leaves pacing alone and
 relies on `certificates_display_behavior: early_no_info` for certificate
 visibility. Set pacing *before* moving a course's start into the past.
-
-### `STUDIO-006` — the certificates page is empty until the course has a certificate-bearing mode
-
-**Where:** `frontend-app-course-authoring`, Settings → Certificates
-(`${APPS}/<mount>/course/<key>/certificates`). Measured on Tutor `main`,
-2026-09-09, on a freshly created course.
-
-**Finding:** a fresh course has only the `audit` mode, which bears no certificate,
-so the certificate API reports `course_modes: []` / `has_certificate_modes: false`
-and the authoring MFE renders the certificates page **with no create control at
-all** — no "Add certificate", no form, no message. The certificate REST API still
-accepts writes; only the MFE is blank.
-
-**Worked around in the suite (resolved for coverage).** The `certificateCourseMode`
-fixture gives the worker course an `honor` mode before the certificate specs run,
-using the `staff` (superuser) session: `POST /api/course_modes/v1/courses/<key>/`
-`{course_id, mode_slug: "honor", mode_display_name, currency, min_price}` → `201`.
-That is a staff-only endpoint (`JWT_RESTRICTED_APPLICATION_OR_USER_ACCESS`); the
-`author` role is refused with `403`, which is why the fixture uses the captured
-`staff` state (`src/api/course-modes.ts`, `ensureCertificateBearingMode`). With a
-mode present the MFE shows the authoring form, and TC-00275 (three signatories),
-TC-00276 (preview) and TC-00279 (activate) drive it and pass. Where no admin
-account is configured the fixture skips those cases.
-
-**Still worth filing (product side):** on a course with no certificate-bearing
-mode the MFE should not render a blank page — a disabled preview, or a clear
-"add a certificate-bearing mode first" call to action, would tell an author what
-to do. Nothing here is a suite `fixme` any more; this is the upstream UX gap.
-
-**Resolution (2026-10-13): does not reproduce — nothing to file.** Re-measured
-on the local `main` sandbox with an audit-only course: the page renders the
-"without modes" state, *"This course does not use a mode that offers
-certificates."*, plus the help sidebar. The authoring MFE has a component for
-exactly this (`certificate-without-modes/CertificateWithoutModes.tsx`, kept
-through the React Query migration in #3117). The 2026-09-09 reading of a blank
-page was wrong. The suite's `honor`-mode workaround stays: without a
-certificate-bearing mode there is, by design, no form to drive.
-
-**Remaining `fixme`s (unrelated to the mode):** TC-00277 (enable automatic
-certificate generation) toggles the `certificates.auto_certificate_generation`
-waffle switch in Django admin, which the MFE does not expose; TC-00278 (complete
-the course and receive the certificate) needs gradable content — Epic 8.
 
 ### `STUDIO-007` — the Import page's file input has no accessible label
 
@@ -1004,29 +729,6 @@ follow the link on the content course, not the settings course.
 
 ---
 
-### `PLAT-005` — `delete_course` logs a Meilisearch `invalid_search_filter` error
-
-**Resolution (2026-10-09):** fixed upstream before it was filed.
-[edx-search#283](https://github.com/openedx/edx-search/pull/283) (merged
-2026-09-01, released in 5.0.3) adds `course` to the `course_info` index's
-filterable attributes; openedx-platform `master` pins 5.0.3 and tutor-main's index
-now lists it. `release/verawood` still pins `edx-search==5.0.0`, so verawood is
-still affected. Existing installs need `search.meilisearch.create_indexes()`
-after upgrading.
-
-**Where:** `./manage.py cms delete_course <key>` → `course_deleted` signal →
-`listen_for_course_delete` (search indexing). Tutor `main`, Meilisearch 1.36.
-
-**Finding:** the delete succeeds, but the course-info index removal fails with
-`Index tutor_course_info: Attribute course is not filterable` (available:
-`catalog_visibility, enrollment_end, language, modes, org`), so a deleted course
-may linger in the catalog search index until the next full reindex.
-
-**Coverage impact:** none for the suite (it cannot delete courses); relevant to
-operators following the README's clean-up recipe — after purging `E2E*`
-courses, run `./manage.py cms reindex_course --all --setup` if they still show
-in catalog search. Worth an upstream check of the index's filterable attributes.
-
 ## Account menu trigger is matched by username, but `main` renders the full name
 
 `src/pages/lms/auth/account-menu.page.ts:32` opens the header account menu with
@@ -1154,32 +856,6 @@ the "View Grading Configuration" modal.
 **Coverage impact:** the suite asserts the modal opens and reads the policy from
 Studio's grading API instead; nothing is asserted on the dump.
 
-### `INSTR-004` — the course-home dates API lists no assignment for a graded subsection with a due date
-
-**Resolution (2026-10-09):** by design, not filed. `get_course_date_blocks`
-(`lms/djangoapps/courseware/courses.py`) adds assignment dates only when the
-`course_experience.relative_dates` `CourseWaffleFlag` is enabled for the course
-(`toggle_default: False`); otherwise only the fixed blocks (course start, end,
-certificate) are returned. The flag is off on a stock install, which matches the
-response exactly. Not self-paced, publish path, or lag.
-
-**Where:** `GET /api/course_home/v1/dates/<key>` as an enrolled learner, on an
-instructor-paced course whose graded subsection received a `due` date through
-the Studio xblock API and then a per-learner extension (`change_due_date`).
-
-**Finding:** in 240 s of polling the response listed only the course-start
-block; the subsection never appeared, before or after the extension. The
-learner's `progress` API (`section_scores[].subsections[].due`) showed the
-original and then the extended date within a second, and `graded_subsections`
-on the instructor API listed the subsection at once.
-
-**Suggested fix:** to be confirmed upstream — whether `get_course_assignments`
-expects a self-paced course, a different publish path, or is simply lagging
-behind the collected block structure by more than the publish delay.
-
-**Coverage impact:** the extension spec's learner oracle is `progress`, not the
-dates API.
-
 ### `INSTR-005` — the "Problem location" info icon uses a prohibited ARIA attribute
 
 **Where:** Grading and Data Downloads tabs, the tooltip trigger beside "Problem
@@ -1226,22 +902,6 @@ modulestore; and return a task id (`INSTR-002`).
 **Coverage impact:** the spec waits for the learner's Blocks API — built from
 the same structure — to serve the unit before generating.
 
-
-### `INSTR-008` — single-learner grade adjustments: not reproduced on this target
-
-**Where:** the instructor dashboard's single-learner grading actions
-(`tests/lms/instructor/grading-single-learner.spec.ts`), `main` and `verawood`.
-
-**What happens:** the BTR sheet marks TC-00522 (Course Grading — Single Learner
-Adjustments) **Failed**, pointing at wg-build-test-release#608. On both CI
-targets the case passes: the rescore, the attempt reset and the score override
-each complete and the learner's `progress` reflects the new score.
-
-**Coverage impact:** open only upstream. TC-00522 is committed green, not
-`fixme`d. Revisit if a PR target regresses; the sheet's reading may be tied to
-a release or a configuration this suite does not reproduce.
-
-
 ## Epic 10 — Content libraries findings (2026-09-15 planning probe; `PLAT-010` from the CI runs of 2026-09-16/17)
 
 ### `LIB-001` — deleting a v2 library that ever held a container returns 500
@@ -1268,46 +928,6 @@ attempt the delete, type the `500` as `LibraryDeleteRestrictedError`, annotate
 the test and carry on; libraries accumulate like courses, and run-unique slugs
 keep runs apart. Upstream ask: cascade the delete (the MFE offers "Delete
 library") or refuse with a `400` that names the blocker.
-
-### `LIB-002` — the course "Review Content Updates" page lags the downstream sync state under load
-
-**Where:** the course Libraries page's "Review Content Updates" tab
-(`/course/<key>/libraries`, `frontend-app-course-authoring`) on local Tutor
-`main`. The tab lists course blocks linked to a library that have a newer
-published version.
-
-**What happens:** after a library block/container is edited and published, the
-downstream's own state flips to `ready_to_sync: true` promptly
-(`GET /api/contentstore/v2/downstreams/<key>/` — what `waitForSyncAvailable`
-polls). The Review tab, however, is populated from the course-content search
-index, which is reindexed asynchronously (Celery) on publish. Under worker load
-— several library publishes into the same course in one worker — the tab keeps
-showing "All components are up to date" for well over two minutes even though
-the API already reports the update, because the reindex is queued behind the
-other publishes. In a fresh course with a single downstream it appears in ~30s.
-
-**Coverage impact:** TC-00348 (`tests/studio/library/reuse-unit.spec.ts`) drives
-the accept/reject from this page. It uses a fresh per-test `authoringCourse` (so
-the course's review index stays small) and `courseLibrariesPage.waitForReviewCard`
-reload-polls the tab under `TIMEOUTS.libraryMigration`. TC-00346, the same
-accept/reject from the **unit page's** "Update available" affordance (which reads
-the downstream directly, not the search index), has no such lag. Upstream ask:
-back the Review tab with the downstreams API, or surface the index-staleness so a
-just-published update is not silently reported as "up to date".
-
-**Resolution (2026-10-13): by design — the diagnosis above was wrong.** On
-`master` the tab's "All components are up to date" and its out-of-sync list come
-from the entity-links API (`/api/contentstore/v2/downstreams/<course>/summary`
-and `?ready_to_sync=true`), which computes `ready_to_sync` live in the database
-from the upstream's published version against `version_synced`; the search
-index only supplies display details for those keys. What lags is the **link row
-itself**: adding a library block to a course creates it asynchronously
-(`XBLOCK_CREATED` → `handle_create_xblock_upstream_link.delay`), and until that
-task runs the course has no link to count. The single-downstream endpoint reads
-the block's own upstream fields, so it never lags. The delay shows only when a
-block is added and its library published within seconds while the CMS worker is
-backed up — the suite's pattern, not an author's. Nothing to file; the reload-poll
-stays.
 
 ### `LIB-003` — a sub-24px touch target on the library components page after a publish (CI `main` only)
 
@@ -1372,22 +992,6 @@ are not part of the ask. Two spots remain: `AddContentButton` does not expose
 its `blockType`, and the preview-changes footer's actions differ only by text
 and variant while the primary's meaning flips with the block's state.
 
-
-### `LIB-006` — revoking library reuse by toggle: not reproduced on this target
-
-**Where:** the library Team/Manage Team reuse toggle
-(`tests/studio/library/public-read.spec.ts`), `main` and `verawood`.
-
-**What happens:** the BTR sheet marks TC-00422 (turning the "allow reuse by all
-Studio users" toggle off revokes access for unaffiliated users) **Failed**,
-pointing at wg-build-test-release#604. On both CI targets the case passes: after
-the toggle is turned off, a user with no grant on the library is refused again,
-which is the API-side oracle the spec asserts.
-
-**Coverage impact:** open only upstream. TC-00422 is committed green, not
-`fixme`d. Note the sheet's scenario is written against the **Manage Team**
-console, which is admin-only here (see `LIB-005` and the Epic 12 plan), so the
-sheet may be recording a UI failure this suite reaches by a different route.
 
 ### `PLAT-010` — the user clipboard save deadlocks with its own cleanup task
 
@@ -1511,24 +1115,6 @@ otherwise focuses the row and presses Enter. The case runs at 1600 px so the
 mouse path still has its strip on `verawood`. The upstream ask stands for mouse
 users.
 
-### `AUTH-003` — the sheet-failed Add-sidebar cases do not reproduce
-
-**Where:** the Add sidebar on the course outline and on the unit page
-(`tests/studio/sidebar/add-sidebar.spec.ts`), `main` and `verawood`.
-
-**What happens:** the sheet marks two Add-sidebar cases **Failed** —
-TC-00491 (the Add button opens the Add sidebar on the course outline,
-wg-build-test-release#587) and TC-00496 (the Add sidebar on the unit page allows
-adding new components, no issue recorded) — and carries
-wg-build-test-release#578 against TC-00494, which it nonetheless passed. All
-three pass here on both targets: the sidebar opens from either surface with its
-Add New and Add Existing tabs, both tabs are reachable, and every component type
-creates.
-
-**Coverage impact:** open only upstream. The three cases are committed green,
-not `fixme`d, and none of them is worked around. Recorded so a later red does
-not look like a new regression: the sheet has already seen these fail somewhere.
-
 ### `TAG-002` — outline tag counts refresh late, and the course-level count not at all
 
 **Where:** the course-outline cards' tag-count badge and the course-level
@@ -1605,15 +1191,6 @@ other test.
 **Sheet should say:** search terms that appear in the file name as typed
 ("First", "Image", ".jpg"), not parts of the name separated by a space.
 
-### `FILES-001` — sort/filter under a search: not reproduced on this target
-
-**Where:** the Studio Files DataTable, `main` (Tutor, 2026-09-16).
-
-**What happens:** the BTR sheet marks TC-00137 (sort/filter with no search term)
-as a UI failure (frontend-app-authoring#3096). On this target the case **passes**
-— sorting by name and filtering by type both compose correctly with no search —
-so TC-00137 is committed green, not `fixme`d. Revisit if a PR target regresses.
-
 ### Taxonomy list route can cold-load to Studio home
 
 **Where:** the authoring MFE `/authoring/taxonomies` route, `main`.
@@ -1624,13 +1201,6 @@ settles on Studio home before the router registers the tagging routes (the
 reloads once when the Import button has not appeared, which the router has by
 then registered. Not a coverage gap — noted so the reload is not mistaken for
 dead code.
-
-### `TAG-001` — resolved: an author can tag a course it created this run
-
-Confirmed in 0b: the earlier `403` on `object_tags` was a pre-migration course,
-not a permission model. A course the worker author creates in the run carries
-`course_admin`, so the author's own `PUT object_tags` succeeds (the basis for the
-`tagging-bootstrap` author case). No open issue.
 
 ### `FILES-003`, `TAG-003`, `STUDIO-010` — a11y debt the new page scans found
 
@@ -1853,73 +1423,6 @@ none either; that is noted on #347.
 (tracked here as [#127](https://github.com/openedx/end-to-end-tests/issues/127)). TC-00568 is held as `fixme` + `knownGap`; lift it
 once #347 lands.
 
-### `RBAC-003` — three migrated course roles render an empty Role cell
-
-**Where:** the console's Team Members table and user audit view, `main`.
-
-**What happens:** the console knows ten role names (the four library roles,
-`course_admin`, `course_staff`, `course_editor`, `course_auditor`,
-`django.superuser`, `django.globalstaff`). The three roles automatic migration
-also creates — `course_limited_staff`, `course_data_researcher` and
-`course_beta_tester` — have no display name, so their rows render with the Role
-cell empty. This is the sheet's own note on TC-00619.
-
-**Coverage impact:** TC-00619's sync test asserts the row is listed; a
-`test.fail` sibling asserts the console names the role (`namesRole`: a non-empty
-`data-role` by assignment, anything but the bare key by user), never by its text.
-
-
-**Filed (2026-10-13)** as
-[frontend-app-admin-console#259](https://github.com/openedx/frontend-app-admin-console/issues/259)
-(tracked here as [#138](https://github.com/openedx/end-to-end-tests/issues/138)). Re-checked on `master` (2026-10-12): the map still
-has ten roles; the user audit view's `RoleCell` still renders `''` for the
-three, while the Team Members table, redesigned in admin-console#222
-(2026-10-05), now falls back to the raw key (`course_beta_tester`). The issue
-also notes that the labels are hard-coded English, not `messages`. TC-00619
-already follows the redesign
-([end-to-end-tests#140](https://github.com/openedx/end-to-end-tests/pull/140)):
-an empty Role cell on `verawood` and the bare key on `main` both count as unnamed.
-
-**Resolved — by design (2026-11-10).** The maintainers closed #259: the console
-names the roles it knows and falls back to the role key for the rest
-(admin-console#179). Since admin-console#262 the names come from the
-openedx-authz role catalog, which leaves out hidden roles, and the three
-migrated legacy roles are defined `hidden: true`, so on `main` their rows show
-the key (`course_beta_tester`). TC-00619's role test now asserts that key and is
-marked `disputed`. `verawood` predates the fallback and still renders the cell
-empty, so the test runs there as an expected failure (`rbac-console-next`
-undeclared).
-
-**Sheet should say:** the user is listed with the role `course_beta_tester`,
-not "Beta Tester".
-### `RBAC-004` — a failed list produces a toast with a retry, not a Server Error view
-
-**Where:** the console's Team Members tab, `main`.
-
-**What happens:** with `assignments/` answering `500`, the console renders its
-empty table plus **two** alerts carrying Close and Retry, and its pager reads
-"Page 1, Current Page, of -1". The sheet's TC-00440/00441/00443 describe a
-full-page Server Error view offering *Reload Page* and *Back to Libraries*; this
-build has neither. Its only full-page error view is the 404.
-
-**Coverage impact:** the three cases are asserted against what the console
-actually renders — the alert with a retry, an empty table, one retry request,
-and no alert after navigating away — under ADR-0003, and marked `disputed`.
-
-**Sheet should say:** a failed list shows an error toast with Retry over an
-empty table; Retry clears the toast and sends one request; leaving mid-retry
-shows nothing on the next page.
-
-**Resolution (2026-10-13): by design.** The console maps 500/502/503/408 to an
-`error-retry` toast on purpose (`ToastManagerContext.tsx`: "Transient
-(retryable) server errors"); its full-page `ErrorPage` (with Reload Page and
-*Back to Studio*) is for errors that reach the error boundary. TC-00440/00441/00443
-date from Ulmo (old RBAC-71/72/74) and have no Verawood result; raised with the
-test plan as [wg-build-test-release#619](https://github.com/openedx/wg-build-test-release/issues/619) (tracked here as [#137](https://github.com/openedx/end-to-end-tests/issues/137)), suggesting a
-feature request if the full-page view is wanted. Left as a minor note, not
-filed: the failed list's pager reads "of -1" (likely Paragon `Pagination` with
-`pageCount` 0).
-
 ### `RBAC-005` — both pager buttons carry the `previous` class
 
 **Where:** the console's table footer, `main`.
@@ -1949,32 +1452,6 @@ breadcrumb puts a non-`<li>` child in its `<ol>` (`list`).
 scans only (`ADMIN_CONSOLE_A11Y_BASELINE`), so they are reported on every run
 without failing it, exactly as the library MFE's debt is handled.
 
-### `RBAC-007` — self-protection is a UI courtesy; the API allows self-revoke
-
-**Where:** the console's user audit view, and `DELETE /api/authz/v1/roles/users/`.
-
-**What happens:** on `verawood` the console omits the delete control on your
-own admin row (rather than disabling it with an explanatory tooltip, as the
-sheet describes), and in a course-scope audit view the Actions cell is empty for
-your own row. On `main` the console now greys the control out with a tooltip, as
-the sheet asks (frontend-app-admin-console#255). The platform does not enforce
-the rule at all: a library admin revoking its own `library_admin` is answered
-`207 role_removed`.
-
-**Coverage impact:** filed as
-[openedx-authz#526](https://github.com/openedx/openedx-authz/issues/526)
-(tracked here as [#126](https://github.com/openedx/end-to-end-tests/issues/126)). The rule comes from authz#54's acceptance
-criteria, which cover the UI only; `RoleUserAPIView.delete` has no self-check
-(unchanged in v1.32.1). TC-00567 asserts the console's behaviour.
-
-**Resolved on `main` (2026-10-27):** [openedx-authz#543](https://github.com/openedx/openedx-authz/pull/543)
-("Prevent users from removing their own admin roles", in openedx-authz 2.0.0 and
-later) answers the self-revoke with a `cannot_remove_own_admin_role` error row and
-keeps the role; measured on the Tutor `main` sandbox (2026-11-08). `verawood`
-pins openedx-authz 1.23.0 and still removes it. TC-00567's API test asserts the
-refusal, gated on `rbac-self-revoke-guard` (declared for `main` only), so on
-`verawood` the case reads partial.
-
 ### `RBAC-008` — the 404 view's only action does nothing (a regression on `main`)
 
 **Where:** the console's not-found view (`/authz/<unknown route>`), `main` only.
@@ -1997,38 +1474,6 @@ merged via #227 on 2026-09-19) changed the button's destination from
 `getUrlByRouteRole('org.openedx.frontend.role.courseAuthoring') ?? undefined`.
 On Tutor `main` the authoring MFE is not an app of the frontend-base site, so
 the lookup returns nothing and the anchor gets no `href`.
-
-### `RBAC-009` — the permission matrix loses its row labels sideways and offers no scroll to top
-
-**Where:** the console's Roles and Permissions tab, `main`.
-
-**What happens:** the column headers are correctly sticky (`position: sticky;
-top: 0`), but the row-label column is `position: static`, so scrolling the
-matrix horizontally takes the permission names off screen; and the tab renders
-no scroll-to-top control (its only buttons are the two Courses / Libraries
-switches). TC-00569 asks for both.
-
-**Coverage impact:** open. The clauses this build does implement are asserted
-green; the two missing ones are a `fixme` + `knownGap` sibling carrying the same
-test id, written as the case asks.
-
-**Resolution (2026-10-13): does not reproduce on `master` — nothing to file.**
-The tab does have a scroll-to-top control: `AnchorButton`
-(`components/AnchorButton.tsx`, in `RolesPermissions.tsx`) appears once the page
-has scrolled more than 300 px, which the 2026-09-22 reading never did. And since
-#250 (2026-10-12) the matrix is 432 px at min-content, so it scrolls sideways —
-and loses its row labels — only on `xs` (phone-width) screens. The accessibility
-residue is split out as `RBAC-018`.
-
-The sibling on TC-00569 ("keeps the matrix headers in view while it is
-scrolled") was rewritten for this layout on 2026-11-23 and is no longer a
-`fixme`: with the window narrowed to phone width the card around the matrix is
-its scroller (`max-height: 80vh`), and the case scrolls it down and sideways,
-reading that the role columns' header row stays at the top of the card (and
-goes sideways with its columns); then scrolls the page
-past 300 px, where `AnchorButton` (a `fixed-bottom` up-arrow icon button)
-appears, returns the page to the top and goes. The row labels are still not
-sticky, which the case does not assert.
 
 ### `RBAC-018` — the permission matrix's row labels are not row headers
 
@@ -2078,35 +1523,6 @@ matrix. The marker does not lift itself: the tab keeps the roles list, so the
 tests stay expected failures until the page object reaches the matrix through
 a role's Comparison tab — one course role and one library role in place of
 the switch — once a package with #296 is in tutor-mfe's site lockfile.
-
-### `RBAC-010` — a `library_user` sees draft content
-
-**Resolution (2026-10-09):** by design, not a platform defect. `library_user`
-holds `view_library`, `reuse_library_content` and `view_library_team`
-(openedx-authz `constants/roles.py`); `view_library` is the same viewing
-permission every library role has, and it serves drafts. The role docs describe
-it as "view and reuse content", not published-only. The draft clause comes from
-the BTR sheet's TC-00573 (which the tester marked Passed); raised as
-[wg-build-test-release#618](https://github.com/openedx/wg-build-test-release/issues/618),
-suggesting a feature request if published-only viewing is wanted.
-
-**Where:** content libraries v2 (`GET blocks/?library_id=`) and the library MFE,
-`main`.
-
-**What happens:** a `library_user` — the read-only library role — is listed
-every draft an author sees: a never-published block appears in their card list
-and in the API listing, and a published block with unpublished changes shows its
-**draft** display name. TC-00573 asks for draft items to be invisible to this
-role.
-
-**Coverage impact:** open. TC-00573 asserts the read-only half that does hold
-(no create, edit, publish or commit, and no authoring control in the MFE). Since
-2026-11-24 a sibling asserts what the platform does (the never-published block
-is listed, the published block goes by its draft title) and is marked
-`disputed`.
-
-**Sheet should say:** drop "draft items are not visible" from TC-00573, or
-request published-only viewing as a feature (wg#618).
 
 ### `RBAC-011` — a `library_contributor` is offered an item publish the platform refuses
 
@@ -2167,43 +1583,6 @@ only calls `showToast` in the `.catch`) and the error toast's Retry action.
 (tracked here as [#133](https://github.com/openedx/end-to-end-tests/issues/133)). TC-00575 reads the outcome from the API and the
 outsider's picker; the message clause is a `fixme` + `knownGap` sibling.
 
-### `RBAC-014` — the console cannot remove a **course**-scope assignment
-
-**Where:** the console's user audit view, `main`.
-
-**What happens:** for an assignment whose scope is a course, the audit view's
-"Delete role action" control renders **disabled** (and in some renderings is
-absent altogether) — including for a viewer that holds
-`courses.manage_course_team` on that course and can remove the same assignment
-through Studio's own Course Team endpoint or `DELETE roles/users/`. Library-scope
-assignments are removable from the same view.
-
-**Coverage impact:** open. TC-00620 drives the removal through Studio's endpoint
-and asserts both systems clear; a `fixme` + `knownGap` sibling carries the
-console path. This is the mirror image of wg#603 (since fixed) — there the
-console offered an action the platform refuses, here it refuses one the platform
-allows.
-
-**Re-measured and filed (2026-10-13)** as
-[frontend-app-admin-console#258](https://github.com/openedx/frontend-app-admin-console/issues/258)
-(tracked here as [#136](https://github.com/openedx/end-to-end-tests/issues/136)). Not the console's deliberate flag gate (its
-ADR-0003 disables course actions where course authoring is off): within one page
-load the course was in `waffle-flag-states` `course_overrides.on` and
-`validate/me` allowed `courses.manage_course_team`, yet the row rendered the
-`DisabledCourseActionButton` branch, so `isCourseEnabled(scope)` resolved
-`false`. Suspected cause, not confirmed: the cell is rendered from the flag
-hook's loading state (everything `false`) and not re-rendered. The held case's
-body is complete; it was run once as a plain `test` to measure this and still
-fails at `toBeEnabled()`.
-
-**Fixed on `main` (2026-11-24).** frontend-app-admin-console#258 was closed on
-2026-10-22, and the audit view's delete control now removes a course-scope
-assignment: TC-00620's console removal runs as a plain test and TC-00577
-removes a member the same way. `verawood`'s console still renders the control
-disabled (the CI run of 2026-11-24 timed out waiting for it), so TC-00620's
-removal runs there as an expected failure (`rbac-console-next` undeclared) and
-TC-00577's carries `@rbac-console-next` and skips.
-
 ### `RBAC-015` — an organization-level override blocks course creation for legacy creators
 
 **Corrected (2026-10-09), filed as
@@ -2233,46 +1612,6 @@ leaves the half-created course behind). A supporting test with no case id
 asserts today's behaviour: the refusal, and that the organization-wide role
 does reach the organization's existing courses. TC-00632 takes its re-run as
 the superuser for the same reason.
-
-### `RBAC-016` — a re-run does not copy a course's AuthZ team
-
-**Resolution (2026-10-09):** by design, not a platform defect. Re-runs have never
-copied the course team, with or without AuthZ: `rerun_course`
-(`cms/djangoapps/contentstore/tasks.py`) clones the content and calls
-`initialize_permissions` for the re-running user only, and `_create_or_rerun_course`
-adds only the requester as instructor. The expectation comes from the BTR sheet's
-TC-00632; raised as [wg-build-test-release#617](https://github.com/openedx/wg-build-test-release/issues/617),
-suggesting a feature request if copying the team is wanted.
-
-**Where:** Studio's course re-run of a course under AuthZ, `main`.
-
-**What happens:** re-running a migrated course produces the new run, but the
-source's AuthZ assignments do not come with it: the copy's team lists neither the
-source's `course_staff` in `roles/users/?scope=` nor a legacy row for them.
-
-**Coverage impact:** TC-00632 asserts what the copy actually inherits and is
-marked `disputed`, so its passing row says the sheet is out of step.
-
-**Sheet should say:** drop "all team members are copied to the new course" (and
-"both legacy and AuthZ roles are created" for them), or request the feature.
-
-### `RBAC-017` — the library permission matrix is inaccurate on `verawood`
-
-**Where:** the console's Roles and Permissions tab, Libraries half, `verawood`
-(openedx-authz 1.21). Fixed on `main` (1.23).
-
-**What happens:** the matrix renders **14 rows** where `roles/?scope=<library>`
-advertises **11** permissions, so it is not a rendering of the API's own
-vocabulary. `main` renders exactly eleven, and each role column's ticks equal
-that role's permission count (11 / 9 / 8 / 3). This is the release the sheet
-measured when it filed wg#609 ("Library permissions tab info are not accurate"),
-which is closed against `main`.
-
-**Coverage impact:** open on `verawood` only. TC-00569's structural clauses run
-everywhere; the comparison against the API is a second test gated on the
-`rbac-console-next` capability, declared for `main`. The gap is therefore
-visible as a capability `verawood` does not have, rather than as a red case on a
-release nobody is going to fix.
 
 ### The console's Studio session answers reads it will refuse writes
 
@@ -2694,84 +2033,6 @@ renders in the shell (`discussionsSidebarDefect` in `src/steps/discussions.ts`,
 keyed to the rendered header, not to a release), so they still pass on
 `verawood` and pass unexpectedly on `main` the day the sidebar is back.
 
-### `EXAM-001` — special-exams 5.0.0 ships CommonJS, so the learning MFE bundles two React Query copies and crashes
-
-**Where:** `openedx/frontend-lib-special-exams` 5.0.0 (`f6ba3d0`), as
-`openedx/frontend-app-learning` `master` (`732a040`) consumes it since #2168
-(merged 2026-10-15). Tutor `main`, scheduled CI run 38878211476,
-[attempt 1](https://github.com/openedx/end-to-end-tests/actions/runs/38878211476/attempts/1)
-(2026-10-16). `verawood` is unaffected: `release/verawood` pins
-special-exams `^4.0.0`.
-
-**What happens:** every learning-MFE page (course home, courseware, progress,
-dates) renders its error page ("An unexpected error occurred") and logs
-`Error: No QueryClient set, use QueryClientProvider to set one` from
-`useActiveAttemptQuery`. The learning app does mount a `QueryClientProvider`;
-the hook reads a different React Query context.
-
-**Cause (measured):** special-exams compiles with `tsc` under
-`"module": "CommonJS"` (`tsconfig.json`), so `dist/` calls
-`require("@tanstack/react-query")`, although its `exports` map declares only an
-`import` condition. React Query's own `exports` map sends `require` to
-`build/modern/index.cjs` and `import` to `build/modern/index.js`. npm installs
-one copy (5.104.2, deduped), but a production webpack build of the learning MFE
-includes both: 45 React Query modules (22 `.js`, 23 `.cjs`), among them both
-`QueryClientProvider.js` and `QueryClientProvider.cjs`. The webpack stats show
-`index.js` imported by the app's `src/` and `index.cjs` by
-`@edx/frontend-lib-special-exams/dist` — two module instances, two contexts.
-
-**Suggested fix:** build special-exams as ES modules (`"module": "ESNext"` or
-`"ES2020"` in the build tsconfig), matching its `import`-only `exports`. A
-consumer-side workaround is a webpack `resolve.alias` pinning
-`@tanstack/react-query` to one entry point.
-
-**Coverage impact:** filed as
-[frontend-lib-special-exams#178](https://github.com/openedx/frontend-lib-special-exams/issues/178)
-(tracked here as [#148](https://github.com/openedx/end-to-end-tests/issues/148)),
-confirmed on the local `main` sandbox; no `fixme`. On `main` 59 learning-facing tests failed
-on the error page, and the four `advanced-modules.spec.ts` cases failed on
-retry ("… offered before it is listed") because the crashed first attempt had
-already added the module. Nothing was skipped: the failures were the regression.
-
-**Resolution (2026-10-16): fixed upstream in special-exams 5.0.1.**
-[frontend-lib-special-exams#179](https://github.com/openedx/frontend-lib-special-exams/pull/179)
-removed the `"module": "CommonJS"` override, and `frontend-app-learning` `master`
-now locks 5.0.1. The re-run of the same scheduled run
-([attempt 2](https://github.com/openedx/end-to-end-tests/actions/runs/38878211476/attempts/2))
-is green.
-
-### `NOTES-001` — HTML components cannot be annotated: the extracted HTML block has no notes support
-
-**Where:** `openedx/edx-platform` (`xmodule/html_block.py`) with
-`xblocks-contrib` 1.0.6, on `master` and `release/verawood.1`, where
-`USE_EXTRACTED_HTML_BLOCK` defaults to `True`. Measured on the local Tutor
-`main` sandbox with the notes plugin running and `ENABLE_EDXNOTES` on.
-
-**What happens:** the platform makes components annotatable with its
-`@edxnotes` decorator, which wraps `get_html` in the `edx-notes-wrapper` the
-annotator attaches to. The decorator is applied to the built-in HTML block
-(`_BuiltInHtmlBlock`) only. With the extracted-block setting on — the default —
-HTML components are `xblocks_contrib.html.HtmlBlock`, which carries no notes
-support, so a unit renders the notes tool's show/hide control and loads its
-scripts but no component is wrapped. There is no text a learner can select to
-take a note on, and the Notes page stays empty.
-
-**Coverage impact:** filed as
-[openedx-platform#39223](https://github.com/openedx/openedx-platform/issues/39223)
-(tracked here as [#123](https://github.com/openedx/end-to-end-tests/issues/123)); an earlier fix,
-[openedx-platform#38014](https://github.com/openedx/openedx-platform/pull/38014),
-was closed unmerged. TC-00038 is split: the Notes tab, the "Show Notes"
-switch and the visibility round trip pass; "takes a note on a unit's text and
-lists it on the Notes page" is written to the intended behaviour and marked
-`test.fail`. The marker is unconditional: an install with
-`USE_EXTRACTED_HTML_BLOCK` off annotates the built-in HTML block, and the test
-then reports an unexpected pass there.
-
-**Status (2026-12-08):** fixed on `master` —
-[openedx-platform#38748](https://github.com/openedx/openedx-platform/pull/38748)
-merged 2026-12-03 and closed the issue. Not yet re-measured here: the
-`test.fail` stays until a `main` run reports the unexpected pass.
-
 ### `PROF-003` — the profile offers no country to choose
 
 **Where:** `frontend-app-profile`, "Add country" on the profile page, Tutor
@@ -2803,48 +2064,6 @@ the scan passes.
 
 **Coverage impact:** open, no `fixme`. `button-name` is baselined on the profile
 scans only (`PROFILE_A11Y_BASELINE`).
-
-### `CERT-002` — the certificate web view answers 500 on an install with no marketing site (a regression on `master`)
-
-**Where:** `openedx/edx-platform`, `/certificates/<uuid>` (`render_cert_by_uuid`
-→ `certificates/valid.html`), `master`. Measured on the local Tutor `main`
-sandbox, whose `MKTG_URLS` is empty (the default).
-
-**What happens:** `valid.html` includes `certificates/_about-edx.html`, which
-renders `${company_about_url}` unconditionally. The view's context only defines
-it from `get_certificate_footer_context()`, and that adds `company_about_url` only
-when the marketing About link is not empty (`branding_api.get_about_url()`),
-while the `CertificateHtmlViewConfiguration` that could supply it ships
-disabled. So on a default install the template raises `NameError: Undefined`
-and the learner's "View my certificate" link answers **500**. The certificate
-itself is issued, listed and linked correctly.
-
-**Why only `master`:** the template and the view are unchanged since verawood.
-What changed is `marketing_link()` (`common/djangoapps/edxmako/shortcuts.py`):
-on `release/verawood` an install without a marketing site
-(`ENABLE_MKTG_SITE` off) falls back to the LMS's own page through
-`MKTG_URL_LINK_MAP` (`ABOUT` → `about`), so `get_about_url()` is set and the
-footer context defines `company_about_url`. `master` dropped that fallback —
-an unconfigured link is now `'#'` and `is_marketing_link_set('ABOUT')` is
-false — so the name is never defined. Verawood CI renders the certificate.
-
-**Coverage impact:** filed as
-[openedx-platform#39222](https://github.com/openedx/openedx-platform/issues/39222)
-(tracked here as [#122](https://github.com/openedx/end-to-end-tests/issues/122)); the fallback went in
-[openedx-platform#38720](https://github.com/openedx/openedx-platform/pull/38720).
-TC-00033 is split: "links View my certificate to the
-issued certificate" passes everywhere; "renders the certificate for the learner
-and the course" is gated on the `certificate-web-view` capability, declared for
-every release but `main` (like `rbac-error-view-action` for `RBAC-008`), so it
-passes on verawood and the regression shows on `main` as the undeclared
-capability.
-
-**Status (2026-12-08):** fixed on `master`. The issue was closed 2026-10-16;
-the first fix was reverted the same day
-([#39245](https://github.com/openedx/openedx-platform/pull/39245)) and
-re-landed as [#39247](https://github.com/openedx/openedx-platform/pull/39247),
-merged 2026-10-20. Not yet re-measured here: declare `certificate-web-view` for
-`main` once a run there renders the certificate.
 
 ### `PROF-002` — the profile has no certificate-visibility control
 
@@ -2982,28 +2201,6 @@ found; the MFE then ignores the 200's per-row `results` and closes as if done.
 edit test passes; its delete test is a `test.fail` that lifts itself when either
 fix lands.
 
-### `XBLOCK-002` — on `verawood` the recommender's Studio editor forgets its settings
-
-**Where:** `recommender-xblock` 5.0.0, pinned by `release/verawood.1`. Fixed in
-5.1.0 (RecommenderXBlock#137, "render current config in studio template and
-prevent auto-save crash"), which `master` pins.
-
-**What happens:** the recommender's Studio editor is a static template that
-always selects its defaults (five entries per page, and so on). An author's
-"Set configurations" is posted (`set_client_configuration`, 200), but reopening
-the editor shows the defaults again, so the change looks lost. This is the
-sheet's note on TC-00132, "can't change settings". 5.1.0 renders the saved
-configuration. Measured in CI (2026-09-24): `main` passes, `verawood` reopens on
-`5`.
-
-**Coverage impact:** fixed on `main`; already reported as
-[RecommenderXBlock#135](https://github.com/openedx/RecommenderXBlock/issues/135)
-(tracked here as [#125](https://github.com/openedx/end-to-end-tests/issues/125)). `release/verawood` still pins 5.0.0 as of
-2026-10-13. TC-00132 is gated on the
-`recommender-studio-settings` capability, declared for `main` only, so the
-`verawood` gap is an undeclared capability. A `verawood.2` that picks up 5.1.0
-can declare it.
-
 ## Epic 16 — Aspects findings (2026-09-29)
 
 ### `PLAT-011` — a numerical problem's preview renders an unlabelled image to assistive technology
@@ -3026,35 +2223,6 @@ likely because MathJax had not rendered by the time of the scan.
 only their panel (`include` the sidebar), since the unit page's component
 previews are not that case's surface. No other scan reaches a problem preview
 yet; one that does will meet this rule.
-
-### `ASPECTS-SEC-001` — any signed-in user could get a Superset guest token
-
-**Where:** `platform-plugin-aspects` ≥ 0.7.0 (every Aspects release back to
-Redwood): the LMS views that serve the Reports tab's dashboards
-(`superset_instructor_dashboard`), a course's Superset guest token
-(`superset_guest_token`) and Studio's in-context dashboard
-(`superset_in_context_dashboard`).
-
-**What happened:** each view's permission was
-`IsStaffOrReadOnly | IsCourseStaffInstructor`. When the views became GETs (2024),
-`IsStaffOrReadOnly` began admitting every authenticated user, so any signed-in
-account, enrolled or not, could get a guest token for any course's dashboards,
-including the Individual Learner dashboard's PII where it is on. Found while
-building Epic 16, and reported privately through the Open edX security process.
-
-**Status:** fixed and disclosed as
-[GHSA-hm6j-7x8q-5hqw](https://github.com/openedx/platform-plugin-aspects/security/advisories/GHSA-hm6j-7x8q-5hqw)
-(2026-10-02). The views now admit global staff and the course's staff only
-(`IsAdminUser | IsCourseStaffInstructor`). Patched in `platform-plugin-aspects`
-2.0.1 (tutor-contrib-aspects 5.1.0) and the tags `open-release/redwood.3.1`,
-`open-release/sumac.3.1`, `release/teak.3.1`, `release/ulmo.1.1` and
-`release/verawood.1.1`; the advisory links install instructions for Redwood
-through Verawood. The same fix makes the Superset XBlock's JSON handler, which
-could hand a learner a guest token too, refuse anyone but the course's staff.
-
-**Coverage:** TC-00552 has a case that asks all three views as an enrolled
-learner and as an account with no enrollment, and expects 403 from each. A
-target on a vulnerable release fails it.
 
 ### `ASPECTS-001` — the Reports tab and the in-context Analytics controls can only be told apart by classes, labels or position
 
@@ -3094,47 +2262,6 @@ a leftover of it. Measured on local `main` (2026-09-27).
 **Coverage impact:** open, no `fixme`. TC-00559 asserts that the link leads to
 the Course Dashboard with filter values naming the test's course and run, so it
 would catch a regression in the link itself, not this malformation.
-
-### `ASPECTS-006` — with Vector, a watched video never shows in Aspects' video charts
-
-**Where:** `aspects-dbt` (as tutor-contrib-aspects 5.0.0 installs it), the
-`fact_video_segments` model, built as a ClickHouse materialized view, and every
-video chart downstream of it (`fact_video_engagement`, the Course Dashboard's
-Videos tab, Course Comparison's video engagement).
-
-**What happens:** `fact_video_segments_mv` pairs each `played` statement with
-the next playback statement of the same learner and video, using window
-functions over `openedx.video_playback_events`. A ClickHouse materialized view
-runs on **each insert block**, and only sees that block's rows. Vector, the
-default xAPI pipeline since Aspects v4, inserts into ClickHouse about once a
-second. So a watch is counted only when its `played` statement and the `paused`
-or `completed` that ends it land in the same insert. For any real watch longer
-than a second or so, they essentially never do.
-
-Measured on local `main` (2026-09-29, tutor-contrib-aspects 5.0.0, Vector),
-twice, with a learner watching the suite's one-second HTML5 clip to the end.
-Both times `initialized`, `played`, `completed` and `paused` reached
-`openedx.video_playback_events` within 2 s.
-- **First run:** the statements were split across inserts one second apart.
-  Neither `fact_video_segments` nor `fact_video_engagement` gained a row for the
-  course, and the Videos tab's charts stayed empty.
-- **Second run:** they happened to share an insert, a segment row appeared, and
-  the charts showed the watch.
-
-Apart from these, the only course on that stack with segment rows is the demo
-course, most likely from a bulk load.
-
-**Coverage impact:** open. TC-00548 is written against the intended behaviour
-(learners who viewed a video = 1, full views = 1, a watched segment). With a
-one-second clip the outcome is a matter of timing, so a `test.fail` would pass
-at random. It is a declaration-form `test.fixme` with a `knownGap` instead, to
-lift once the marts pair statements across inserts. TC-00554's watched and
-rewatched percentages depend on the same mart.
-
-**Status (2026-12-08):** the fix,
-[aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177) ("Video
-segment pairing fix"), merged 2026-10-14. Not yet re-measured here: the `fixme`
-stays until a stack whose aspects-dbt carries it is measured.
 
 ### `ASPECTS-A11Y-001` — Superset's dashboard pages fail serious axe rules
 
