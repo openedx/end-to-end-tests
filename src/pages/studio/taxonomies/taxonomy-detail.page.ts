@@ -1,4 +1,4 @@
-import type { Download, Locator, Page } from '@playwright/test';
+import type { Download, Locator, Page, Response } from '@playwright/test';
 
 import { TAXONOMY_SELECTORS, TIMEOUTS, type AppConfig } from '../../../config';
 import { TAGGING_BASE } from '../../../api';
@@ -169,6 +169,53 @@ export class TaxonomyDetailPage {
     if (!response.ok()) {
       throw new Error(`Re-import failed: ${response.status()} ${await response.text()}`);
     }
+  }
+
+  /**
+   * Creates a top-level tag named `value`: Create Tag, the name, Enter. Returns the
+   * `POST tags/` response, whatever its status, once its body has finished. `atDraft`, when
+   * given, runs after the empty row opens and before the name is typed, so the caller can
+   * inspect the open row.
+   */
+  async createTag(id: number, value: string, atDraft?: () => Promise<void>): Promise<Response> {
+    await this.page.locator(this.s.createTagButton).click();
+    const input = this.page.locator(this.s.tagDraftInput);
+    await input.waitFor();
+    await atDraft?.();
+    await input.fill(value);
+    const [response] = await Promise.all([this.waitForTagWrite(id, 'POST'), input.press('Enter')]);
+    return response;
+  }
+
+  /**
+   * Renames the tag whose database id is `internalId` to `newValue`: its actions menu,
+   * Rename, the new name, Enter. Returns the `PATCH tags/` response, whatever its status,
+   * once its body has finished.
+   */
+  async renameTag(id: number, internalId: number, newValue: string): Promise<Response> {
+    await this.page.locator(this.s.tagActionsToggle(internalId)).click();
+    // Rename is the menu's second item (after Add subtag); nothing else tells it apart
+    // (TAG-008 in docs/findings.md).
+    await this.page.locator(this.s.tagMenuItems(internalId)).nth(1).click();
+    const input = this.page.locator(this.s.tagDraftInput);
+    await input.fill(newValue);
+    const [response] = await Promise.all([this.waitForTagWrite(id, 'PATCH'), input.press('Enter')]);
+    return response;
+  }
+
+  /**
+   * Waits for the page's write to the taxonomy's `tags/` endpoint with `method` and for its
+   * body to finish.
+   */
+  private async waitForTagWrite(id: number, method: 'POST' | 'PATCH'): Promise<Response> {
+    const response = await this.page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname.endsWith(`${TAGGING_BASE}/taxonomies/${id}/tags/`) &&
+        r.request().method() === method,
+      { timeout: TIMEOUTS.action },
+    );
+    await response.finished();
+    return response;
   }
 
   /**

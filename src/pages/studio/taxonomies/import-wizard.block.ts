@@ -88,7 +88,8 @@ export class ImportWizardBlock {
   /**
    * Hands `file` to the re-import Upload step and returns the `PUT tags/import/plan/`
    * response for taxonomy `taxonomyId`. The wizard requests the plan as soon as a file
-   * is chosen, not on Continue, so the response is awaited around the file choice.
+   * is chosen, not on Continue, so the response is awaited around the file choice. It
+   * returns once the response body has finished, so the caller can read it.
    */
   async chooseFileForPlan(taxonomyId: number, file: ImportFile): Promise<Response> {
     const [response] = await Promise.all([
@@ -100,6 +101,7 @@ export class ImportWizardBlock {
       ),
       this.chooseFile(file),
     ]);
+    await response.finished();
     return response;
   }
 
@@ -121,7 +123,8 @@ export class ImportWizardBlock {
 
   /**
    * Clicks the Confirm step's primary button (no test id, so the footer's primary) and
-   * returns the `PUT tags/import/` response for taxonomy `taxonomyId`, whatever its status.
+   * returns the `PUT tags/import/` response for taxonomy `taxonomyId`, whatever its status,
+   * once its body has finished.
    */
   async confirmReimport(taxonomyId: number): Promise<Response> {
     const [response] = await Promise.all([
@@ -134,6 +137,7 @@ export class ImportWizardBlock {
       ),
       this.primaryButton.click(),
     ]);
+    await response.finished();
     return response;
   }
 

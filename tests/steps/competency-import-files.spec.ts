@@ -147,4 +147,27 @@ test.describe('parseExportedIds', { tag: '@unit' }, () => {
     const text = JSON.stringify({ tags: [{ id: 17, value: 'Root' }] });
     expect(() => parseExportedIds(text, 'json')).toThrow('not a string');
   });
+
+  test('rejects a JSON entry whose value is missing or not a string', () => {
+    for (const entry of [{ id: 'A' }, { id: 'A', value: 5 }]) {
+      const text = JSON.stringify({ tags: [entry] });
+      expect(() => parseExportedIds(text, 'json'), JSON.stringify(entry)).toThrow(
+        'value is not a string',
+      );
+    }
+  });
+
+  test('rejects a CSV export whose header lacks a column', () => {
+    for (const column of ['id', 'value', 'parent_id']) {
+      const header = ['id', 'value', 'parent_id'].filter((c) => c !== column).join(',');
+      expect(() => parseExportedIds(`${header}\nA,B`, 'csv'), column).toThrow(`no "${column}"`);
+    }
+  });
+
+  test('rejects a JSON entry that is null or not an object', () => {
+    for (const entry of [null, 'COMP-1', 7]) {
+      const text = JSON.stringify({ tags: [{ id: 'A', value: 'Root' }, entry] });
+      expect(() => parseExportedIds(text, 'json'), JSON.stringify(entry)).toThrow('not an object');
+    }
+  });
 });
