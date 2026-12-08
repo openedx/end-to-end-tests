@@ -22,7 +22,7 @@ measured, and issues are opened by hand from them.
 | `DEMO-001`  | `openedx/openedx-demo-course`                            | open, `fixme` in `discovery.spec.ts`                                           |
 | `LEARN-001` | `openedx/frontend-app-learning`                          | open, `fixme` in `outline.spec.ts`                                             |
 | `PLAT-001`  | `openedx/edx-platform` (completion-on-view)              | **filed**  - [#459](https://github.com/openedx/completion/issues/459), blocks the 100%-completion crawl                                         |
-| `PLAT-002`  | `openedx/edx-platform` (video handlers) + `overhangio/tutor` (demo transcripts) | **filed** - [#39211](https://github.com/openedx/openedx-platform/issues/39211) and [tutor#1506](https://github.com/overhangio/tutor/issues/1506) (tracked here as [#115](https://github.com/openedx/end-to-end-tests/issues/115)), no `fixme` — playback is not asserted |
+| `PLAT-002`  | `openedx/edx-platform` (video handlers) + `overhangio/tutor` (demo transcripts) | **filed** - [#39211](https://github.com/openedx/openedx-platform/issues/39211), still open; the Tutor half is **fixed** (2026-10-15) — [tutor#1506](https://github.com/overhangio/tutor/issues/1506) closed by [tutor#1507](https://github.com/overhangio/tutor/pull/1507) (tracked here as [#115](https://github.com/openedx/end-to-end-tests/issues/115)), no `fixme` — playback is not asserted |
 | `PLAT-003`  | `openedx/edx-platform` / `frontend-app-learning` (video) | **superseded** — HTML5 videos are drivable (issue #41); `fixme` lifted, only YouTube-only videos remain out of reach |
 | `DEMO-002`  | `openedx/openedx-demo-course`                            | **resolved — not a content defect** (2026-10-13); suite-side: import an answer key |
 | `CAT-160`   | `openedx/frontend-app-catalog`                           | **filed** — [#160](https://github.com/openedx/frontend-app-catalog/issues/160) |
@@ -53,20 +53,20 @@ measured, and issues are opened by hand from them.
 | `AUTH-007`  | `openedx/frontend-app-authoring` (sidebar at narrow widths, `verawood` only) | open, not filed — TC-00482's no-sideways-scroll case runs on `main` only (`studio-sidebar-narrow-layout`); not present on `main` |
 | `BASE-002`  | `openedx/frontend-base` (shell header)                   | open, no `fixme` — worked around by selector                                   |
 | `PLAT-004`  | `openedx/edx-platform` (`login_session`)                 | open, no `fixme` — the suite no longer makes the call                          |
-| `TUTOR-001` | `overhangio/tutor` (+ any plugin setting the old key)    | open, no `fixme` — handled by the `catalog-search` capability                  |
+| `TUTOR-001` | `overhangio/tutor` (+ any plugin setting the old key)    | **fixed upstream** (2026-09-25) — [tutor#1477](https://github.com/overhangio/tutor/pull/1477) merged; a plugin still setting only the `FEATURES` key is still ignored; no `fixme` — handled by the `catalog-search` capability |
 | `STUDIO-001` | `openedx/edx-platform` (`create_new_course`)            | **filed** - [#569](https://github.com/openedx/edx-organizations/issues/569), `fixme` in `tests/studio/bootstrap.spec.ts` — worked around in `ensureCourse` |
 | `PLAT-005`  | `openedx/edx-search` (`delete_course` → search index)  | **resolved on `main`** — [edx-search#283](https://github.com/openedx/edx-search/pull/283) in 5.0.3 (tracked here as [#117](https://github.com/openedx/end-to-end-tests/issues/117)); `verawood` still pins 5.0.0; no `fixme` — operator-side command |
 | `STUDIO-002` | `openedx/edx-platform` (`create_new_course` org enforcement) | **filed** - [#39084](https://github.com/openedx/openedx-platform/issues/39084), `fixme` in `tests/studio/home/create-course.spec.ts`                     |
 | `STUDIO-003` | `openedx/frontend-app-course-authoring` (course outline a11y) | open, per-screen a11y tolerance in `tests/studio/home/create-course.spec.ts`  |
 | `STUDIO-004` | `openedx/frontend-app-course-authoring` (grading page a11y) | open, per-screen a11y tolerance in `tests/studio/settings/grading.spec.ts`  |
-| `PLAT-006`  | `openedx/edx-platform` (`course_details` PUT, `self_paced`)  | **filed** - [#39094](https://github.com/openedx/openedx-platform/issues/39094), no `fixme` — worked around in `updateCourseDetails`                      |
+| `PLAT-006`  | `openedx/edx-platform` (`course_details` PUT, `self_paced`)  | **filed** - [#39094](https://github.com/openedx/openedx-platform/issues/39094), fix PR [#39328](https://github.com/openedx/openedx-platform/pull/39328) open, no `fixme` — worked around in `updateCourseDetails`                      |
 | `STUDIO-005` | `openedx/edx-platform` (`/api/enrollment/v1/course` read staleness) | **resolved** — by design: a 60 s cache (`ENROLLMENT_COURSE_DETAILS_CACHE_TIMEOUT`); suite reads Studio `course_details` instead; TC-00298/TC-00299 pass |
 | `STUDIO-006` | `openedx/frontend-app-course-authoring` (certificates page empty without a cert-bearing mode) | **resolved — does not reproduce** (2026-10-13): the page explains the missing mode; suite still adds an `honor` mode for the form; TC-00275/276/279 pass |
 | `STUDIO-007` | `openedx/frontend-app-course-authoring` (Import dropzone's file input has no label) | open, no `fixme` — a11y `label` baselined on the `studio-import` scan only; TC-00309 passes; `label` is also baselined on the `studio-competency-import-upload` scan |
 | `STUDIO-008` | `openedx/frontend-app-course-authoring` (Custom Pages draggable list is a `<ul>` of `<div>`s) | open, no `fixme` — a11y `list` baselined on the `studio-custom-pages` scan only; TC-00237 passes |
-| `PLAT-007`  | `openedx/edx-platform` (Blocks API on a not-yet-started course) | **filed** - [#39115](https://github.com/openedx/openedx-platform/issues/39115), `fixme` planned in Epic 8 `future-dated.spec.ts` — learner readings use `course_metadata` instead |
+| `PLAT-007`  | `openedx/edx-platform` (Blocks API on a not-yet-started course) | **filed** - [#39115](https://github.com/openedx/openedx-platform/issues/39115), fix PR [#39167](https://github.com/openedx/openedx-platform/pull/39167) open, `fixme` planned in Epic 8 `future-dated.spec.ts` — learner readings use `course_metadata` instead |
 | `PLAT-008`  | `openedx/edx-platform` (subsection gating by completion) | **filed** - [#39114](https://github.com/openedx/openedx-platform/issues/39114), `test.fail` in `tests/studio/outline/gating.spec.ts` (TC-00160)              |
-| `LIB-001`   | `openedx/edx-platform` (`delete_library`, content libraries v2) | **filed** - [#39117](https://github.com/openedx/openedx-platform/issues/39117), found in the Epic 10 probe — the per-test seeded libraries cannot be torn down; teardown is best effort |
+| `LIB-001`   | `openedx/edx-platform` (`delete_library`, content libraries v2) | **filed** - [#39117](https://github.com/openedx/openedx-platform/issues/39117), fix PR [#39214](https://github.com/openedx/openedx-platform/pull/39214) open, found in the Epic 10 probe — the per-test seeded libraries cannot be torn down; teardown is best effort |
 | `LIB-002`   | `openedx/frontend-app-course-authoring` (course "Review Content Updates" tab) | **resolved — by design** (2026-10-13): async link creation, not a defect; TC-00348 uses a fresh course + reload-poll, TC-00346 uses the unlagged unit-page path |
 | `LIB-003`   | `openedx/frontend-app-authoring` (library components page, `target-size` after publish) | open, no `fixme` — baselined on the `library-components` scan only; CI `main` only; TC-00321 passes |
 | `LIB-005`   | `openedx/frontend-app-authoring` (library MFE controls distinguishable only by localized labels or position) | **filed** - [frontend-app-authoring#3309](https://github.com/openedx/frontend-app-authoring/issues/3309) (tracked here as [#131](https://github.com/openedx/end-to-end-tests/issues/131)), no `fixme` — anchors are Paragon event keys, `name`/`id` attributes and positions; every positional action waits for the request it must cause |
@@ -74,7 +74,7 @@ measured, and issues are opened by hand from them.
 | `STUDIO-009` | `openedx/edx-platform` (Studio settings save endpoints renamed on `main`) | open, no `fixme` — the API client picks the route per release
 | `PLAT-009`  | `openedx/edx-platform` (course-home navigation view after a publish) | **filed** - [#39116](https://github.com/openedx/openedx-platform/issues/39116), `fixme` in `tests/studio/outline/sidebar.spec.ts` — 500 until the CMS worker outline task lands
 | `INSTR-001` | `openedx/frontend-app-instructor` (controls distinguishable only by localized labels or position)    | **filed** - [frontend-app-instructor-dashboard#257](https://github.com/openedx/frontend-app-instructor-dashboard/issues/257) (tracked here as [#134](https://github.com/openedx/end-to-end-tests/issues/134)), no `fixme` — selectors anchor on roles and structure
-| `INSTR-002` | `openedx/edx-platform` (report generation returns no task id) | **filed** - [#39209](https://github.com/openedx/openedx-platform/issues/39209) (tracked here as [#114](https://github.com/openedx/end-to-end-tests/issues/114)), no `fixme` — the suite polls the report list instead
+| `INSTR-002` | `openedx/edx-platform` (report generation returns no task id) | **filed** - [#39209](https://github.com/openedx/openedx-platform/issues/39209) (tracked here as [#114](https://github.com/openedx/end-to-end-tests/issues/114)), fix PR [#39216](https://github.com/openedx/openedx-platform/pull/39216) open, no `fixme` — the suite polls the report list instead
 | `INSTR-003` | `openedx/edx-platform` (`grading-config` is an HTML dump)     | **filed** - [#39212](https://github.com/openedx/openedx-platform/issues/39212) (tracked here as [#116](https://github.com/openedx/end-to-end-tests/issues/116)), no `fixme` — the suite reads the grading policy API instead
 | `INSTR-004` | `openedx/edx-platform` (course-home dates API omits a graded subsection) | **resolved** — by design: assignment dates are gated on the `course_experience.relative_dates` flag (default off); date extensions are asserted through `progress`
 | `INSTR-005` | `openedx/frontend-app-instructor` (prohibited ARIA attribute) | open, no `fixme` — baselined on the instructor scans only
@@ -96,10 +96,10 @@ measured, and issues are opened by hand from them.
 | `LEARN-003` | `openedx/frontend-app-learning` (course tabs overflow a phone screen) | open, expected failure on TC-00056's "fits the screen" test; page-object workaround for the tray's collapse click
 | `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning is a frontend app and Discussions a legacy MFE) | open — by design until [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387); runtime `test.fail` on TC-00029 and TC-00053 where the unit page renders in the shell (`discussionsSidebarDefect`) |
 | `EXAM-001`  | `openedx/frontend-lib-special-exams` 5.0.0 (CommonJS build bundles a second React Query; learning MFE crashes on `main`) | **fixed** in 5.0.1 (2026-10-16) - [frontend-lib-special-exams#178](https://github.com/openedx/frontend-lib-special-exams/issues/178) (tracked here as [#148](https://github.com/openedx/end-to-end-tests/issues/148)); was a `main`-only regression from 2026-10-15, no `fixme`
-| `NOTES-001` | `openedx/edx-platform` / `openedx/xblocks-contrib` (HTML blocks not annotatable) | **filed** - [openedx-platform#39223](https://github.com/openedx/openedx-platform/issues/39223) (tracked here as [#123](https://github.com/openedx/end-to-end-tests/issues/123)), `test.fail` on TC-00038's take-a-note test
+| `NOTES-001` | `openedx/edx-platform` / `openedx/xblocks-contrib` (HTML blocks not annotatable) | **fixed on `master`** (2026-12-03) - [openedx-platform#39223](https://github.com/openedx/openedx-platform/issues/39223) closed by [#38748](https://github.com/openedx/openedx-platform/pull/38748) (tracked here as [#123](https://github.com/openedx/end-to-end-tests/issues/123)); `test.fail` on TC-00038's take-a-note test stays until the fix is re-measured on `main`
 | `FOOTER-001` | `openedx/frontend-component-footer` (no legal / copyright line) | open, no `fixme` — TC-00063 and TC-00064 run only where the shell renders the footer (`@frontend-base`)
 | `DEMO-003`  | `openedx/edx-platform` (no effort estimates for courses with external videos) | **filed** - [openedx-platform#39224](https://github.com/openedx/openedx-platform/issues/39224) (tracked here as [#124](https://github.com/openedx/end-to-end-tests/issues/124)), no `fixme` — TC-00027 runs on a video-free course of the suite's own
-| `CERT-002`  | `openedx/edx-platform` (certificate web view 500 without a marketing site; regression on `master`) | **filed** - [openedx-platform#39222](https://github.com/openedx/openedx-platform/issues/39222) (tracked here as [#122](https://github.com/openedx/end-to-end-tests/issues/122)), TC-00033's render test gated on `certificate-web-view` (undeclared on `main`)
+| `CERT-002`  | `openedx/edx-platform` (certificate web view 500 without a marketing site; regression on `master`) | **fixed on `master`** (2026-10-20) - [openedx-platform#39222](https://github.com/openedx/openedx-platform/issues/39222) closed, fix [#39247](https://github.com/openedx/openedx-platform/pull/39247) merged (tracked here as [#122](https://github.com/openedx/end-to-end-tests/issues/122)); TC-00033's render test gated on `certificate-web-view`, still undeclared on `main` until the fix is re-measured there
 | `PROF-002`  | `openedx/frontend-app-profile` (no certificate-visibility control, wg#582) | **filed** — [wg#582](https://github.com/openedx/wg-build-test-release/issues/582), `test.fail` + `knownGap` on TC-00067's UI test
 | `PROF-003`  | `openedx/frontend-app-profile` (empty country list, wg#575)   | **filed** — [wg#575](https://github.com/openedx/wg-build-test-release/issues/575), `test.fail` on TC-00068's add-a-location test
 | `PROF-004`  | `openedx/frontend-app-profile` (unnamed icon buttons at phone width) | open, no `fixme` — `button-name` baselined on the profile scans only (`PROFILE_A11Y_BASELINE`)
@@ -111,7 +111,7 @@ measured, and issues are opened by hand from them.
 | `AUTH-002`  | `openedx/frontend-app-authoring` (unit card not selectable from the outline) | open, **worked around** (2026-11-23): no mouse target on `main` at any width, but the unit's row selects on Enter; TC-00489 drives that, at a wide viewport for `verawood`'s header strip |
 | `AUTH-003`  | `openedx/frontend-app-authoring` (TC-00491/00496, wg-build-test-release#587/#578) | **not reproduced** — all three cases committed green on both targets
 | `TAG-001`   | `openedx/edx-platform` (author tagging its own course)        | **resolved** — no defect; the earlier 403 was a pre-migration course
-| `TAG-002`   | `openedx/frontend-app-authoring` (outline tag counts, wg-build-test-release#592) | **filed** (card badge) - [frontend-app-authoring#3308](https://github.com/openedx/frontend-app-authoring/issues/3308) (tracked here as [#130](https://github.com/openedx/end-to-end-tests/issues/130)); course-level field **by design**; no `fixme` — the drawer cases assert the API, never the badge
+| `TAG-002`   | `openedx/frontend-app-authoring` (outline tag counts, wg-build-test-release#592) | **filed** (card badge) - [frontend-app-authoring#3308](https://github.com/openedx/frontend-app-authoring/issues/3308) (tracked here as [#130](https://github.com/openedx/end-to-end-tests/issues/130)), fix PR [frontend-app-authoring#3353](https://github.com/openedx/frontend-app-authoring/pull/3353) open; course-level field **by design**; no `fixme` — the drawer cases assert the API, never the badge
 | `FILES-001` | `openedx/frontend-app-authoring` (TC-00137, frontend-app-authoring#3096) | **not reproduced** — case committed green on both targets
 | `FILES-002` | browser policy, not a product defect                          | open, no `fixme` — clipboard unreadable on `http`; the copied text is read through a recording stand-in for `navigator.clipboard`
 | `FILES-003` | `openedx/frontend-app-authoring` (Files table ARIA)           | open, no `fixme` — `aria-allowed-attr` baselined on the `studio-files` scan only |
@@ -126,7 +126,7 @@ measured, and issues are opened by hand from them.
 | `STUDIO-011` | `openedx/frontend-app-authoring` (`verawood`: an outline rename is saved twice) | open, no `fixme` — fixed on `master`; `rename()` in `course-outline.page.ts` retries opening the next field |
 | `STUDIO-012` | `openedx/frontend-app-authoring` (TinyMCE 8 editor iframe has no title in Chromium) | open, no `fixme` — `frame-title` baselined on the `studio-schedule-details` scan only |
 | `STUDIO-013` | `openedx/openedx-platform` (`cms` unit iframe: a component's three-dot menu is intermittently clipped, its items unclickable) | open, declarative `fixme` + `knownGap` on TC-00222's menu-copy test; the paste test stages the copy through the API |
-| `PLAT-010`  | `openedx/edx-platform` (`content_staging` clipboard save)     | **filed** - [#39118](https://github.com/openedx/openedx-platform/issues/39118), no `fixme` — worked around in `copyToClipboard` (a 500 is re-issued)
+| `PLAT-010`  | `openedx/edx-platform` (`content_staging` clipboard save)     | **filed** - [#39118](https://github.com/openedx/openedx-platform/issues/39118), fix PR [#39244](https://github.com/openedx/openedx-platform/pull/39244) open, no `fixme` — worked around in `copyToClipboard` (a 500 is re-issued)
 | `PLAT-011`  | `openedx/openedx-platform` (problem previews: MathJax renders an empty math element as an unlabelled `svg[role=img]`) | open, no `fixme` — the in-context Analytics scans cover only their panel; no other scan reaches a problem preview yet
 | `INSTR-009` | `openedx/edx-platform` + `openedx/frontend-app-instructor-dashboard` (allowance Delete: numeric id ignored, failure shown as success) | **filed** - [openedx-platform#39228](https://github.com/openedx/openedx-platform/issues/39228) and [frontend-app-instructor-dashboard#258](https://github.com/openedx/frontend-app-instructor-dashboard/issues/258) (tracked here as [#135](https://github.com/openedx/end-to-end-tests/issues/135)), `test.fail` on TC-00541's delete test
 | `COMMS-001` | `openedx/frontend-app-communications` (TinyMCE message editor ARIA) | open, no `fixme` — two rules baselined on the `communications-bulk-email` scan only (`COMMUNICATIONS_A11Y_BASELINE`)
@@ -135,15 +135,15 @@ measured, and issues are opened by hand from them.
 | `ASPECTS-SEC-001` | `openedx/platform-plugin-aspects` (any signed-in user could get a Superset guest token) | **fixed** — [GHSA-hm6j-7x8q-5hqw](https://github.com/openedx/platform-plugin-aspects/security/advisories/GHSA-hm6j-7x8q-5hqw); TC-00552 asserts a learner is refused
 | `ASPECTS-001` | `openedx/frontend-app-aspects`, `openedx/frontend-plugin-aspects` (Reports tab and in-context controls distinguishable only by classes, labels or position) | open, shapes every anchor in `selectors/instructor-reports.ts` and `selectors/studio-analytics.ts`
 | `ASPECTS-005` | `openedx/tutor-contrib-aspects` (Course Comparison assets: Run Metrics "More details" files the org under the Course Run filter's id) | open, no `fixme` — TC-00559 asserts the link names the course and run
-| `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **in progress** [177](https://github.com/openedx/aspects-dbt/pull/177), `fixme` on TC-00548 (the outcome is timing-dependent)
+| `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **fix merged** (2026-10-14) — [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177); `fixme` on TC-00548 (the outcome is timing-dependent) stays until a stack running the fix is measured
 | `ASPECTS-010` | `openedx/aspects-dbt` (`dim_learner_last_response` joins block names at insert time) | open, no `fixme` — TC-00547 finds its row by the problem's usage key
 | `ASPECTS-011` | `apache/superset` 6.0.0 (tutor-contrib-aspects 4.x): row-level security aliases a filtered table as `schema.table`, so Course Comparison's video counts fail for course staff | open, gated — TC-00554's video-count case needs `analytics-staff-video-counts` (CI declares it: both releases run Superset 6.1)
 | `ASPECTS-012` | `openedx/aspects-dbt` (`dim_most_recent_enrollment`: a ReplacingMergeTree with no version, read without `FINAL`) | open, no `fixme` — TC-00553 and TC-00545 no longer give a learner two enrollment events
 | `ASPECTS-A11Y-001` | `apache/superset` 6.1.0 (as Aspects 5.0.0 ships it): `html-has-lang`, `nested-interactive`, intermittently `aria-prohibited-attr`; 6.0.0 (Aspects 4.0.0) also `dlitem` | open, no `fixme` — baselined on Superset-page scans only (`SUPERSET_A11Y_BASELINE`)
 | `ASPECTS-007` | `openedx/aspects-dbt` (`dim_course_names` picks among course dumps tied on `modified`) | open, `fixme` on TC-00556's no-republish case; its filter case republishes (a commented workaround)
 | `LTI-001` | `openedx/xblock-lti-consumer` (LTI 1.3 launches send course staff the platform-administrator role set) | **filed** - [xblock-lti-consumer#618](https://github.com/openedx/xblock-lti-consumer/issues/618), fix in draft [#755](https://github.com/openedx/xblock-lti-consumer/pull/755); `test.fail` in `tests/lms/lti/launch.spec.ts` (TC-00653)
-| `LTI-002` | `openedx/xblock-lti-consumer` (AGS refuses every line-item DELETE with 403) | **filed** - [xblock-lti-consumer#745](https://github.com/openedx/xblock-lti-consumer/issues/745) (also reported as [#766](https://github.com/openedx/xblock-lti-consumer/issues/766)); `test.fail` in `tests/lms/lti/ags.spec.ts` (TC-00656)
-| `LTI-003` | `open-craft/openedx-ltistore` 1.1.4 + `openedx/xblock-lti-consumer` 11.5.1 (a stored LTI 1.3 configuration with the default Redirect URIs cannot launch) | **filed** - [openedx-ltistore#57](https://github.com/open-craft/openedx-ltistore/issues/57) (reported 2026-08-14; the maintainers suspect xblock-lti-consumer); `test.fail` in `tests/lms/lti/lti-store.spec.ts` (TC-00661), whose passing test lists the launch URL
+| `LTI-002` | `openedx/xblock-lti-consumer` (AGS refuses every line-item DELETE with 403) | **filed** - [xblock-lti-consumer#745](https://github.com/openedx/xblock-lti-consumer/issues/745) ([#766](https://github.com/openedx/xblock-lti-consumer/issues/766) closed as its duplicate), fix PR [#768](https://github.com/openedx/xblock-lti-consumer/pull/768) open; `test.fail` in `tests/lms/lti/ags.spec.ts` (TC-00656)
+| `LTI-003` | `open-craft/openedx-ltistore` 1.1.4 + `openedx/xblock-lti-consumer` 11.5.1 (a stored LTI 1.3 configuration with the default Redirect URIs cannot launch) | **filed** - [openedx-ltistore#57](https://github.com/open-craft/openedx-ltistore/issues/57) (reported 2026-08-14; the maintainers suspect xblock-lti-consumer; a maintainer took up a fix 2026-12-01, no PR yet); `test.fail` in `tests/lms/lti/lti-store.spec.ts` (TC-00661), whose passing test lists the launch URL
 | `ASPECTS-008` | `openedx/tutor-contrib-aspects` (dashboard assets: "Clear all" empties the preselected course filter) | open, no `fixme` — TC-00544 clears only the learner filter, as the sheet asks
 | `ASPECTS-009` | `openedx/frontend-plugin-aspects` 3.0.1 on authoring `master`: the outline cards' Analytics buttons show the course | open, gated — TC-00314's card case needs `analytics-in-context-cards`, declared where it works
 | `ORA-001` | `openedx/frontend-app-ora-grading` (the submissions list's icon link to the ORA is unnamed) | open, not filed, no `fixme` - `link-name` on the `ora-grading-list` scan, tolerated by the global baseline's `BASE-001` entry
@@ -351,6 +351,11 @@ The platform then lets edx-val's `TranscriptNotFoundError` escape as a 500, and
 `yt_video_metadata` defaults to 500 when no API key is set
 ([#39211](https://github.com/openedx/openedx-platform/issues/39211)).
 
+**Status (2026-12-08):** the Tutor half is fixed —
+[tutor#1507](https://github.com/overhangio/tutor/pull/1507) mounts the media
+volumes in the job services and closed tutor#1506 on 2026-10-15. The platform
+issue is still open, so a missing transcript file or API key still answers 500.
+
 ### `PLAT-003` — video completion cannot be driven by a test
 
 **Note:** This finding is not quite correct, updated context is at:
@@ -437,10 +442,11 @@ search field (`TUTOR-001`), before reaching their accessibility gate.
 
 ### `TUTOR-001` — every `FEATURES[...]` toggle Tutor sets is silently ignored
 
-**Status:** fix open upstream as
+**Status:** fixed upstream by
 [tutor#1477](https://github.com/overhangio/tutor/pull/1477), *"fix: set Open edX
-feature toggles as flat Django settings"*. Nothing to file; kept here because it
-explains two separate symptoms this suite hit.
+feature toggles as flat Django settings"*, merged 2026-09-25. Nothing to file;
+kept here because it explains two separate symptoms this suite hit, and because
+a plugin that still sets only the `FEATURES` key is still ignored.
 
 **Where:** `overhangio/tutor` on `main` (observed with
 `overhangio/openedx:22.0.2-main`), and any plugin patching the `FEATURES:` block
@@ -2761,6 +2767,11 @@ lists it on the Notes page" is written to the intended behaviour and marked
 `USE_EXTRACTED_HTML_BLOCK` off annotates the built-in HTML block, and the test
 then reports an unexpected pass there.
 
+**Status (2026-12-08):** fixed on `master` —
+[openedx-platform#38748](https://github.com/openedx/openedx-platform/pull/38748)
+merged 2026-12-03 and closed the issue. Not yet re-measured here: the
+`test.fail` stays until a `main` run reports the unexpected pass.
+
 ### `PROF-003` — the profile offers no country to choose
 
 **Where:** `frontend-app-profile`, "Add country" on the profile page, Tutor
@@ -2827,6 +2838,13 @@ and the course" is gated on the `certificate-web-view` capability, declared for
 every release but `main` (like `rbac-error-view-action` for `RBAC-008`), so it
 passes on verawood and the regression shows on `main` as the undeclared
 capability.
+
+**Status (2026-12-08):** fixed on `master`. The issue was closed 2026-10-16;
+the first fix was reverted the same day
+([#39245](https://github.com/openedx/openedx-platform/pull/39245)) and
+re-landed as [#39247](https://github.com/openedx/openedx-platform/pull/39247),
+merged 2026-10-20. Not yet re-measured here: declare `certificate-web-view` for
+`main` once a run there renders the certificate.
 
 ### `PROF-002` — the profile has no certificate-visibility control
 
@@ -3112,6 +3130,11 @@ one-second clip the outcome is a matter of timing, so a `test.fail` would pass
 at random. It is a declaration-form `test.fixme` with a `knownGap` instead, to
 lift once the marts pair statements across inserts. TC-00554's watched and
 rewatched percentages depend on the same mart.
+
+**Status (2026-12-08):** the fix,
+[aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177) ("Video
+segment pairing fix"), merged 2026-10-14. Not yet re-measured here: the `fixme`
+stays until a stack whose aspects-dbt carries it is measured.
 
 ### `ASPECTS-A11Y-001` — Superset's dashboard pages fail serious axe rules
 
