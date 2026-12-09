@@ -170,7 +170,8 @@ test.describe(
 
     /**
      * Asserts that both the plan and the import endpoint reject `file`, naming `ids`. Returns
-     * the error lines of the plan's rejection and of the import's, in that order.
+     * the error lines of the plan's rejection and of the import's, in that order, each with the
+     * endpoint that produced it.
      */
     async function expectRejectedByEndpoints(
       request: APIRequestContext,
@@ -178,10 +179,19 @@ test.describe(
       taxonomyId: number,
       file: TagsImportFile,
       ids: readonly string[],
-    ): Promise<string[][]> {
+    ): Promise<{ endpoint: 'plan' | 'import'; lines: string[] }[]> {
       return [
-        await expectRejectedWith(previewTagsImport(request, config, taxonomyId, file), ids),
-        await expectRejectedWith(importTags(request, config, taxonomyId, file), ids),
+        {
+          endpoint: 'plan',
+          lines: await expectRejectedWith(
+            previewTagsImport(request, config, taxonomyId, file),
+            ids,
+          ),
+        },
+        {
+          endpoint: 'import',
+          lines: await expectRejectedWith(importTags(request, config, taxonomyId, file), ids),
+        },
       ];
     }
 
@@ -515,14 +525,17 @@ test.describe(
 
             for (const parentId of ['COMP-1', 'COMP-3']) {
               const file = withChildrenUnder(parentId);
-              for (const call of [
-                () => previewTagsImport(admin, config, taxonomy.id, file),
-                () => importTags(admin, config, taxonomy.id, file),
+              for (const { endpoint, call } of [
+                {
+                  endpoint: 'plan',
+                  call: () => previewTagsImport(admin, config, taxonomy.id, file),
+                },
+                { endpoint: 'import', call: () => importTags(admin, config, taxonomy.id, file) },
               ]) {
                 const lines = await expectRejectedWith(call(), [parentId]);
                 expect(
                   lines.filter((line) => namesId(line, parentId)),
-                  'one error line, for the child whose parent held the ID',
+                  `${endpoint}, ${parentId}: one error line, for the child whose parent held the ID`,
                 ).toHaveLength(1);
               }
             }
@@ -632,14 +645,17 @@ test.describe(
             ];
             const file = competencyImportFile(rows, { format: 'csv' });
             // One error per child row, each naming the parent's new ID.
-            for (const call of [
-              () => previewTagsImport(admin, config, taxonomy.id, file),
-              () => importTags(admin, config, taxonomy.id, file),
+            for (const { endpoint, call } of [
+              {
+                endpoint: 'plan',
+                call: () => previewTagsImport(admin, config, taxonomy.id, file),
+              },
+              { endpoint: 'import', call: () => importTags(admin, config, taxonomy.id, file) },
             ]) {
               const lines = await expectRejectedWith(call(), ['COMP-P2']);
               expect(
                 lines.filter((line) => namesId(line, 'COMP-P2')),
-                'one error line per child',
+                `${endpoint}: one error line per child`,
               ).toHaveLength(2);
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
@@ -753,11 +769,15 @@ test.describe(
             const file = competencyImportFile(rows, { format: 'csv' });
             // The plan starts with the steps that delete the four seeded tags, so the row
             // number and the step number of the new tag differ.
-            for (const lines of await expectRejectedByEndpoints(admin, config, taxonomy.id, file, [
-              'COMP-100',
-            ])) {
-              expect(lines, 'one error line').toHaveLength(1);
-              expect(namesRow(lines[0] ?? '', 4), 'the line names row 4').toBe(true);
+            for (const { endpoint, lines } of await expectRejectedByEndpoints(
+              admin,
+              config,
+              taxonomy.id,
+              file,
+              ['COMP-100'],
+            )) {
+              expect(lines, `${endpoint}: one error line`).toHaveLength(1);
+              expect(namesRow(lines[0] ?? '', 4), `${endpoint}: the line names row 4`).toBe(true);
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
               before,
@@ -797,17 +817,21 @@ test.describe(
               },
             ];
             const file = competencyImportFile(rows, { format: 'csv' });
-            for (const lines of await expectRejectedByEndpoints(admin, config, taxonomy.id, file, [
-              'COMP-100',
-            ])) {
-              expect(lines, 'one error line per row').toHaveLength(3);
+            for (const { endpoint, lines } of await expectRejectedByEndpoints(
+              admin,
+              config,
+              taxonomy.id,
+              file,
+              ['COMP-100'],
+            )) {
+              expect(lines, `${endpoint}: one error line per row`).toHaveLength(3);
               for (const line of lines) {
-                expect(namesId(line, 'COMP-100'), `${line} names COMP-100`).toBe(true);
+                expect(namesId(line, 'COMP-100'), `${endpoint}: ${line} names COMP-100`).toBe(true);
               }
               for (const row of [1, 2, 3]) {
                 expect(
                   lines.filter((line) => namesRow(line, row)),
-                  `one error line names row ${row}`,
+                  `${endpoint}: one error line names row ${row}`,
                 ).toHaveLength(1);
               }
             }
@@ -840,12 +864,14 @@ test.describe(
             );
             // Each file is one cycle among new tags. The error names the `parent_id` of the
             // cycle's first row in file order.
-            const cycles: { rows: CompetencyRow[]; named: string }[] = [
+            const cycles: { label: string; rows: CompetencyRow[]; named: string }[] = [
               {
+                label: 'self-parent',
                 rows: [{ id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-N1' }],
                 named: 'COMP-N1',
               },
               {
+                label: 'N1 > N2 > N1',
                 rows: [
                   { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-N2' },
                   { id: 'COMP-N2', value: 'Tag N2', parentId: 'COMP-N1' },
@@ -853,6 +879,7 @@ test.describe(
                 named: 'COMP-N2',
               },
               {
+                label: 'N2 > N1 > N2',
                 rows: [
                   { id: 'COMP-N2', value: 'Tag N2', parentId: 'COMP-N1' },
                   { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-N2' },
@@ -860,6 +887,7 @@ test.describe(
                 named: 'COMP-N1',
               },
               {
+                label: 'three-tag cycle',
                 rows: [
                   { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-N2' },
                   { id: 'COMP-N2', value: 'Tag N2', parentId: 'COMP-N3' },
@@ -868,17 +896,20 @@ test.describe(
                 named: 'COMP-N2',
               },
             ];
-            for (const { rows, named } of cycles) {
+            for (const { label, rows, named } of cycles) {
               const file = competencyImportFile(rows, { format: 'csv' });
-              for (const lines of await expectRejectedByEndpoints(
+              for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
                 taxonomy.id,
                 file,
                 [named],
               )) {
-                expect(lines, 'one error line').toHaveLength(1);
-                expect(namesRow(lines[0] ?? '', 1), 'the line names row 1').toBe(true);
+                expect(lines, `${endpoint}, ${label}: one error line`).toHaveLength(1);
+                expect(
+                  namesRow(lines[0] ?? '', 1),
+                  `${endpoint}, ${label}: the line names row 1`,
+                ).toBe(true);
               }
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
@@ -921,20 +952,26 @@ test.describe(
               parentId: 'COMP-B',
             };
             // The first row of the file decides which ID the error names: its parent_id.
-            for (const { first, second, named } of [
-              { first: renamed, second: added, named: 'COMP-X1' },
-              { first: added, second: renamed, named: 'COMP-B' },
+            for (const { label, first, second, named } of [
+              { label: 'renamed first', first: renamed, second: added, named: 'COMP-X1' },
+              { label: 'new first', first: added, second: renamed, named: 'COMP-B' },
             ]) {
               const file = competencyImportFile([first, second, ...neutral], { format: 'csv' });
-              for (const lines of await expectRejectedByEndpoints(
+              for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
                 taxonomy.id,
                 file,
                 [named],
               )) {
-                expect(lines, 'one error line, and none for an unknown parent').toHaveLength(1);
-                expect(namesRow(lines[0] ?? '', 1), 'the line names row 1').toBe(true);
+                expect(
+                  lines,
+                  `${endpoint}, ${label}: one error line, and none for an unknown parent`,
+                ).toHaveLength(1);
+                expect(
+                  namesRow(lines[0] ?? '', 1),
+                  `${endpoint}, ${label}: the line names row 1`,
+                ).toBe(true);
               }
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
@@ -973,10 +1010,14 @@ test.describe(
             const file = competencyImportFile(rows, { format: 'csv' });
             // The cycle's first row is COMP-1, so the error names its parent_id. The child
             // COMP-1A, below the cycle, gets no error of its own.
-            for (const lines of await expectRejectedByEndpoints(admin, config, taxonomy.id, file, [
-              'COMP-X1',
-            ])) {
-              expect(lines, 'one error line').toHaveLength(1);
+            for (const { endpoint, lines } of await expectRejectedByEndpoints(
+              admin,
+              config,
+              taxonomy.id,
+              file,
+              ['COMP-X1'],
+            )) {
+              expect(lines, `${endpoint}: one error line`).toHaveLength(1);
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
               before,
@@ -1011,17 +1052,24 @@ test.describe(
               { id: 'COMP-N3', value: 'Tag N3', parentId: 'COMP-100' },
             ];
             const file = competencyImportFile(rows, { format: 'csv' });
-            for (const lines of await expectRejectedByEndpoints(admin, config, taxonomy.id, file, [
-              'COMP-N2',
-              'COMP-100',
-            ])) {
-              expect(lines, 'a cycle error and an unknown parent error').toHaveLength(2);
+            for (const { endpoint, lines } of await expectRejectedByEndpoints(
+              admin,
+              config,
+              taxonomy.id,
+              file,
+              ['COMP-N2', 'COMP-100'],
+            )) {
+              expect(lines, `${endpoint}: a cycle error and an unknown parent error`).toHaveLength(
+                2,
+              );
               const unknownParent = lines.filter((line) => namesId(line, 'COMP-100'));
-              expect(unknownParent, 'one line for the unknown parent').toHaveLength(1);
-              expect(namesRow(unknownParent[0] ?? '', 3), 'the line names row 3').toBe(true);
+              expect(unknownParent, `${endpoint}: one line for the unknown parent`).toHaveLength(1);
+              expect(namesRow(unknownParent[0] ?? '', 3), `${endpoint}: the line names row 3`).toBe(
+                true,
+              );
               expect(
                 lines.filter((line) => namesId(line, 'COMP-N2')),
-                'one line for the cycle, none for its rows as unknown parents',
+                `${endpoint}: one line for the cycle, none for its rows as unknown parents`,
               ).toHaveLength(1);
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
@@ -1064,26 +1112,35 @@ test.describe(
             const file = competencyImportFile(rows, { format: 'csv' });
             // Row 2 and row 3 form a cycle, reported once on row 2 with its parent_id. Row 3
             // also names a parent whose ID the file renames, and keeps that error.
-            for (const lines of await expectRejectedByEndpoints(admin, config, taxonomy.id, file, [
-              'COMP-1A',
-              'COMP-1',
-              'COMP-3',
-            ])) {
-              expect(lines, 'a cycle error and a stale parent error').toHaveLength(2);
+            for (const { endpoint, lines } of await expectRejectedByEndpoints(
+              admin,
+              config,
+              taxonomy.id,
+              file,
+              ['COMP-1A', 'COMP-1', 'COMP-3'],
+            )) {
+              expect(lines, `${endpoint}: a cycle error and a stale parent error`).toHaveLength(2);
               const cycle = lines.filter((line) => namesId(line, 'COMP-1A'));
-              expect(cycle, 'one line for the cycle').toHaveLength(1);
-              expect(namesId(cycle[0] ?? '', 'COMP-1'), 'the cycle line names no COMP-1').toBe(
-                false,
+              expect(cycle, `${endpoint}: one line for the cycle`).toHaveLength(1);
+              expect(
+                namesId(cycle[0] ?? '', 'COMP-1'),
+                `${endpoint}: the cycle line names no COMP-1`,
+              ).toBe(false);
+              expect(
+                namesId(cycle[0] ?? '', 'COMP-3'),
+                `${endpoint}: the cycle line names no COMP-3`,
+              ).toBe(false);
+              expect(namesRow(cycle[0] ?? '', 2), `${endpoint}: the cycle line names row 2`).toBe(
+                true,
               );
-              expect(namesId(cycle[0] ?? '', 'COMP-3'), 'the cycle line names no COMP-3').toBe(
-                false,
-              );
-              expect(namesRow(cycle[0] ?? '', 2), 'the cycle line names row 2').toBe(true);
               const stale = lines.filter(
                 (line) => namesId(line, 'COMP-1') && namesId(line, 'COMP-3'),
               );
-              expect(stale, 'one line for the stale parent').toHaveLength(1);
-              expect(namesRow(stale[0] ?? '', 3), 'the stale parent line names row 3').toBe(true);
+              expect(stale, `${endpoint}: one line for the stale parent`).toHaveLength(1);
+              expect(
+                namesRow(stale[0] ?? '', 3),
+                `${endpoint}: the stale parent line names row 3`,
+              ).toBe(true);
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
               before,
@@ -1121,18 +1178,22 @@ test.describe(
             // the file, after the header, so a count of file lines would say 3.
             for (const format of ['csv', 'json'] as const) {
               const file = competencyImportFile(rows, { format });
-              for (const lines of await expectRejectedByEndpoints(
+              for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
                 taxonomy.id,
                 file,
                 ['COMP-N2'],
               )) {
-                expect(lines, `one error line for the ${format} file`).toHaveLength(1);
-                expect(namesRow(lines[0] ?? '', 2), `the ${format} line names row 2`).toBe(true);
-                expect(namesRow(lines[0] ?? '', 3), `the ${format} line names no row 3`).toBe(
-                  false,
-                );
+                expect(lines, `${endpoint}, ${format}: one error line`).toHaveLength(1);
+                expect(
+                  namesRow(lines[0] ?? '', 2),
+                  `${endpoint}, ${format}: the line names row 2`,
+                ).toBe(true);
+                expect(
+                  namesRow(lines[0] ?? '', 3),
+                  `${endpoint}, ${format}: the line names no row 3`,
+                ).toBe(false);
               }
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
@@ -1166,20 +1227,23 @@ test.describe(
             const moved: CompetencyRow = { id: 'COMP-1A', value: 'Child One', parentId: 'COMP-3' };
             // COMP-3 has no row, so the import deletes it. The moved tag's row number
             // follows the file's order.
-            for (const { rows, row } of [
-              { rows: [parent, moved], row: 2 },
-              { rows: [moved, parent], row: 1 },
+            for (const { label, rows, row } of [
+              { label: 'parent first', rows: [parent, moved], row: 2 },
+              { label: 'moved first', rows: [moved, parent], row: 1 },
             ]) {
               const file = competencyImportFile(rows, { format: 'csv' });
-              for (const lines of await expectRejectedByEndpoints(
+              for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
                 taxonomy.id,
                 file,
                 ['COMP-3'],
               )) {
-                expect(lines, 'one error line').toHaveLength(1);
-                expect(namesRow(lines[0] ?? '', row), `the line names row ${row}`).toBe(true);
+                expect(lines, `${endpoint}, ${label}: one error line`).toHaveLength(1);
+                expect(
+                  namesRow(lines[0] ?? '', row),
+                  `${endpoint}, ${label}: the line names row ${row}`,
+                ).toBe(true);
               }
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
@@ -1214,11 +1278,15 @@ test.describe(
             ];
             // Before the parent check, this file passed and made COMP-3A a root tag.
             const file = competencyImportFile(rows, { format: 'csv' });
-            for (const lines of await expectRejectedByEndpoints(admin, config, taxonomy.id, file, [
-              'COMP-3',
-            ])) {
-              expect(lines, 'one error line').toHaveLength(1);
-              expect(namesRow(lines[0] ?? '', 1), 'the line names row 1').toBe(true);
+            for (const { endpoint, lines } of await expectRejectedByEndpoints(
+              admin,
+              config,
+              taxonomy.id,
+              file,
+              ['COMP-3'],
+            )) {
+              expect(lines, `${endpoint}: one error line`).toHaveLength(1);
+              expect(namesRow(lines[0] ?? '', 1), `${endpoint}: the line names row 1`).toBe(true);
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
               before,
@@ -1248,8 +1316,9 @@ test.describe(
               },
             );
             // COMP-B has no row in either file, so the import deletes it.
-            for (const { rows, row } of [
+            for (const { label, rows, row } of [
               {
+                label: 'new tag',
                 rows: [
                   { id: 'COMP-A', value: 'Competency X' },
                   { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-B' },
@@ -1257,6 +1326,7 @@ test.describe(
                 row: 2,
               },
               {
+                label: 'renamed tag',
                 rows: [
                   {
                     id: 'COMP-C',
@@ -1267,17 +1337,20 @@ test.describe(
                 ],
                 row: 1,
               },
-            ] satisfies { rows: CompetencyRow[]; row: number }[]) {
+            ] satisfies { label: string; rows: CompetencyRow[]; row: number }[]) {
               const file = competencyImportFile(rows, { format: 'csv' });
-              for (const lines of await expectRejectedByEndpoints(
+              for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
                 taxonomy.id,
                 file,
                 ['COMP-B'],
               )) {
-                expect(lines, 'one error line').toHaveLength(1);
-                expect(namesRow(lines[0] ?? '', row), `the line names row ${row}`).toBe(true);
+                expect(lines, `${endpoint}, ${label}: one error line`).toHaveLength(1);
+                expect(
+                  namesRow(lines[0] ?? '', row),
+                  `${endpoint}, ${label}: the line names row ${row}`,
+                ).toBe(true);
               }
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
@@ -1311,20 +1384,23 @@ test.describe(
               { id: 'COMP-3A', value: 'Child Three', parentId: 'COMP-3' },
               { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-3' },
             ];
-            for (const ordered of [rows, [...rows].reverse()]) {
+            for (const { label, ordered } of [
+              { label: 'file order', ordered: rows },
+              { label: 'reversed', ordered: [...rows].reverse() },
+            ]) {
               const file = competencyImportFile(ordered, { format: 'csv' });
-              for (const lines of await expectRejectedByEndpoints(
+              for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
                 taxonomy.id,
                 file,
                 ['COMP-3'],
               )) {
-                expect(lines, 'one error line per row').toHaveLength(2);
+                expect(lines, `${endpoint}, ${label}: one error line per row`).toHaveLength(2);
                 for (const row of [1, 2]) {
                   expect(
                     lines.filter((line) => namesId(line, 'COMP-3') && namesRow(line, row)),
-                    `one error line names COMP-3 and row ${row}`,
+                    `${endpoint}, ${label}: one error line names COMP-3 and row ${row}`,
                   ).toHaveLength(1);
                 }
               }
@@ -1361,11 +1437,15 @@ test.describe(
             ];
             const file = competencyImportFile(rows, { format: 'csv' });
             // The error names the parent_id as the file spells it.
-            for (const lines of await expectRejectedByEndpoints(admin, config, taxonomy.id, file, [
-              'comp-3',
-            ])) {
-              expect(lines, 'one error line').toHaveLength(1);
-              expect(namesRow(lines[0] ?? '', 1), 'the line names row 1').toBe(true);
+            for (const { endpoint, lines } of await expectRejectedByEndpoints(
+              admin,
+              config,
+              taxonomy.id,
+              file,
+              ['comp-3'],
+            )) {
+              expect(lines, `${endpoint}: one error line`).toHaveLength(1);
+              expect(namesRow(lines[0] ?? '', 1), `${endpoint}: the line names row 1`).toBe(true);
             }
             expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
               before,
