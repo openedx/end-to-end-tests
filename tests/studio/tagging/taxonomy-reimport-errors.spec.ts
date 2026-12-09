@@ -9,7 +9,7 @@ import {
   type TagsImportFile,
 } from '../../../src/api';
 import { TAXONOMY_SELECTORS, TIMEOUTS, type AppConfig } from '../../../src/config';
-import { expect, test, type TaxonomyAdmin } from '../../../src/fixtures';
+import { expect, test, type CompetencyAdminApi, type TaxonomyAdmin } from '../../../src/fixtures';
 import {
   COMPETENCY_SETS,
   competencyImportFile,
@@ -196,6 +196,38 @@ test.describe(
     }
 
     /**
+     * Seeds a taxonomy of `rows` named from `variant` and runs `body` with the admin session
+     * and the taxonomy's ID. Then asserts that the taxonomy's tag IDs are as they were seeded.
+     * The seed and `body` run in one admin-lock call, and the taxonomy is deleted best-effort
+     * in a second one, so the delete runs even when `body` or the assertion fails.
+     */
+    async function expectUnchangedAfter(
+      competencyAdminApi: CompetencyAdminApi,
+      config: AppConfig,
+      variant: string,
+      rows: readonly CompetencyRow[],
+      body: (admin: APIRequestContext, taxonomyId: number) => Promise<void>,
+    ): Promise<void> {
+      const created: number[] = [];
+      try {
+        await competencyAdminApi.asAdmin(async (admin) => {
+          const { taxonomy, tags: before } = await seedCompetencyTaxonomy(admin, config, created, {
+            name: name(variant),
+            rows,
+          });
+          await body(admin, taxonomy.id);
+          expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
+            before,
+          );
+        });
+      } finally {
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
+      }
+    }
+
+    /**
      * Offers `file` to the re-import wizard of taxonomy `taxonomyId` and asserts that the
      * backend rejects it: the plan answers 400, the Upload step shows an error block whose
      * error lines name every one of `ids`, and the Upload step's primary button is disabled.
@@ -315,18 +347,12 @@ test.describe(
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('rename-onto-kept'),
-                rows: COMPETENCY_SETS.pair,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'rename-onto-kept',
+          COMPETENCY_SETS.pair,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-B', value: 'Competency X', previousId: 'COMP-A' },
               { id: 'COMP-B', value: 'Competency Y' },
@@ -334,37 +360,24 @@ test.describe(
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               competencyImportFile(rows, { format: 'csv' }),
               ['COMP-B'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a rename onto an ID whose holder the same import keeps', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('rename-onto-holder'),
-                rows: COMPETENCY_SETS.freedId,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'rename-onto-holder',
+          COMPETENCY_SETS.freedId,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-Z', value: 'Competency X' },
               { id: 'COMP-Z', value: 'Competency Y', previousId: 'COMP-A' },
@@ -373,37 +386,24 @@ test.describe(
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               competencyImportFile(rows, { format: 'csv' }),
               ['COMP-Z'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a whole rename chain when its last ID is still held', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('rename-chain'),
-                rows: COMPETENCY_SETS.rotation,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'rename-chain',
+          COMPETENCY_SETS.rotation,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-B', value: 'Competency X', previousId: 'COMP-A' },
               { id: 'COMP-C', value: 'Competency Y', previousId: 'COMP-B' },
@@ -412,102 +412,63 @@ test.describe(
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               competencyImportFile(rows, { format: 'csv' }),
               ['COMP-C'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test("rejects a child that names its renamed parent's old ID when its row comes first", async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('child-first'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'child-first',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               staleChildFile('csv', { childFirst: true }),
               ['COMP-50'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test("rejects a child that names its renamed parent's old ID on import without a plan", async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('child-no-plan'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'child-no-plan',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             await expectRejectedWith(
-              importTags(admin, config, taxonomy.id, staleChildFile('json')),
+              importTags(admin, config, taxonomyId, staleChildFile('json')),
               ['COMP-50'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects an exchange of parent IDs when a child names the old ID', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('exchange-stale'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'exchange-stale',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const exchange = renameCompetencyIds(COMPETENCY_SETS.twoParents, {
               'COMP-1': { id: 'COMP-3' },
               'COMP-3': { id: 'COMP-1' },
@@ -528,9 +489,9 @@ test.describe(
               for (const { endpoint, call } of [
                 {
                   endpoint: 'plan',
-                  call: () => previewTagsImport(admin, config, taxonomy.id, file),
+                  call: () => previewTagsImport(admin, config, taxonomyId, file),
                 },
-                { endpoint: 'import', call: () => importTags(admin, config, taxonomy.id, file) },
+                { endpoint: 'import', call: () => importTags(admin, config, taxonomyId, file) },
               ]) {
                 const lines = await expectRejectedWith(call(), [parentId]);
                 expect(
@@ -539,30 +500,17 @@ test.describe(
                 ).toHaveLength(1);
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects one previous_id named by two rows', async ({ config, competencyAdminApi }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('previous-id-twice'),
-                rows: COMPETENCY_SETS.oneToRename,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'previous-id-twice',
+          COMPETENCY_SETS.oneToRename,
+          async (admin, taxonomyId) => {
             const [, ...neutral] = COMPETENCY_SETS.oneToRename;
             const rows: CompetencyRow[] = [
               { id: 'COMP-B', value: 'Competency B', previousId: 'COMP-A' },
@@ -573,71 +521,45 @@ test.describe(
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               competencyImportFile(rows, { format: 'csv' }),
               [],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test("rejects a child that names its renamed parent's old ID in another letter case", async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('child-other-case'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'child-other-case',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               staleChildFile('csv', { staleParentId: 'comp-1' }),
               ['COMP-50'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test("rejects every child that names its renamed parent's old ID", async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('every-child'),
-                rows: COMPETENCY_SETS.parentWithTwoChildren,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'every-child',
+          COMPETENCY_SETS.parentWithTwoChildren,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-P2', value: 'Parent P', previousId: 'COMP-P' },
               { id: 'COMP-C1', value: 'Child C1', parentId: 'COMP-P' },
@@ -648,9 +570,9 @@ test.describe(
             for (const { endpoint, call } of [
               {
                 endpoint: 'plan',
-                call: () => previewTagsImport(admin, config, taxonomy.id, file),
+                call: () => previewTagsImport(admin, config, taxonomyId, file),
               },
-              { endpoint: 'import', call: () => importTags(admin, config, taxonomy.id, file) },
+              { endpoint: 'import', call: () => importTags(admin, config, taxonomyId, file) },
             ]) {
               const lines = await expectRejectedWith(call(), ['COMP-P2']);
               expect(
@@ -658,30 +580,17 @@ test.describe(
                 `${endpoint}: one error line per child`,
               ).toHaveLength(2);
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a parent cycle among existing tags', async ({ config, competencyAdminApi }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('parent-cycle'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'parent-cycle',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-1', value: 'Parent One', parentId: 'COMP-1A' },
               { id: 'COMP-1A', value: 'Child One', parentId: 'COMP-1' },
@@ -691,37 +600,24 @@ test.describe(
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               competencyImportFile(rows, { format: 'csv' }),
               ['COMP-1A'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a child whose parent is not in the taxonomy or the file', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('unknown-parent'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'unknown-parent',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               ...COMPETENCY_SETS.twoParents,
               { id: 'COMP-9', value: 'Tag 9', parentId: 'COMP-100' },
@@ -729,37 +625,24 @@ test.describe(
             await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               competencyImportFile(rows, { format: 'csv' }),
               ['COMP-100'],
             );
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects an unknown parent naming its row, not its plan step', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('unknown-parent-row'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'unknown-parent-row',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-N1', value: 'Tag N1' },
               { id: 'COMP-N2', value: 'Tag N2' },
@@ -772,40 +655,27 @@ test.describe(
             for (const { endpoint, lines } of await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               file,
               ['COMP-100'],
             )) {
               expect(lines, `${endpoint}: one error line`).toHaveLength(1);
               expect(namesRow(lines[0] ?? '', 4), `${endpoint}: the line names row 4`).toBe(true);
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('tells rows that name the same unknown parent apart by their row', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('unknown-parent-rows'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'unknown-parent-rows',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-100' },
               { id: 'COMP-1A', value: 'Child One', parentId: 'COMP-100' },
@@ -820,7 +690,7 @@ test.describe(
             for (const { endpoint, lines } of await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               file,
               ['COMP-100'],
             )) {
@@ -835,33 +705,20 @@ test.describe(
                 ).toHaveLength(1);
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test("rejects a cycle of new tags with one error naming the first row's parent", async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('new-tag-cycle'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'new-tag-cycle',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             // Each file is one cycle among new tags. The error names the `parent_id` of the
             // cycle's first row in file order.
             const cycles: { label: string; rows: CompetencyRow[]; named: string }[] = [
@@ -901,7 +758,7 @@ test.describe(
               for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
-                taxonomy.id,
+                taxonomyId,
                 file,
                 [named],
               )) {
@@ -912,33 +769,20 @@ test.describe(
                 ).toBe(true);
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a renamed tag and a new tag that name each other with one cycle error', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('rename-new-cycle'),
-                rows: COMPETENCY_SETS.oneToRename,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'rename-new-cycle',
+          COMPETENCY_SETS.oneToRename,
+          async (admin, taxonomyId) => {
             const [, ...neutral] = COMPETENCY_SETS.oneToRename;
             const renamed: CompetencyRow = {
               id: 'COMP-B',
@@ -960,7 +804,7 @@ test.describe(
               for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
-                taxonomy.id,
+                taxonomyId,
                 file,
                 [named],
               )) {
@@ -974,33 +818,20 @@ test.describe(
                 ).toBe(true);
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects an existing tag and a new tag that name each other with one cycle error', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('existing-new-cycle'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'existing-new-cycle',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               ...COMPETENCY_SETS.twoParents.map((row) =>
                 row.id === 'COMP-1' ? { ...row, parentId: 'COMP-X1' } : row,
@@ -1013,39 +844,26 @@ test.describe(
             for (const { endpoint, lines } of await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               file,
               ['COMP-X1'],
             )) {
               expect(lines, `${endpoint}: one error line`).toHaveLength(1);
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a cycle and a separate unknown parent with two errors', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('cycle-and-unknown-parent'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'cycle-and-unknown-parent',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-N2' },
               { id: 'COMP-N2', value: 'Tag N2', parentId: 'COMP-N1' },
@@ -1055,7 +873,7 @@ test.describe(
             for (const { endpoint, lines } of await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               file,
               ['COMP-N2', 'COMP-100'],
             )) {
@@ -1072,33 +890,20 @@ test.describe(
                 `${endpoint}: one line for the cycle, none for its rows as unknown parents`,
               ).toHaveLength(1);
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('keeps the other parent errors on the rows of a cycle', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('cycle-other-errors'),
-                rows: COMPETENCY_SETS.twoParents.filter((row) => row.id !== 'COMP-3A'),
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'cycle-other-errors',
+          COMPETENCY_SETS.twoParents.filter((row) => row.id !== 'COMP-3A'),
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-3', value: 'Parent One', previousId: 'COMP-1' },
               {
@@ -1115,7 +920,7 @@ test.describe(
             for (const { endpoint, lines } of await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               file,
               ['COMP-1A', 'COMP-1', 'COMP-3'],
             )) {
@@ -1142,33 +947,20 @@ test.describe(
                 `${endpoint}: the stale parent line names row 3`,
               ).toBe(true);
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('counts data rows, not file lines, in the row an error names', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('row-number'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'row-number',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               ...COMPETENCY_SETS.twoParents.filter((row) => row.id === 'COMP-1'),
               { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-N2' },
@@ -1181,7 +973,7 @@ test.describe(
               for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
-                taxonomy.id,
+                taxonomyId,
                 file,
                 ['COMP-N2'],
               )) {
@@ -1196,33 +988,20 @@ test.describe(
                 ).toBe(false);
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects an existing tag moved under a tag the import deletes', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('moved-under-deleted'),
-                rows: COMPETENCY_SETS.twoParents.filter((row) => row.id !== 'COMP-3A'),
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'moved-under-deleted',
+          COMPETENCY_SETS.twoParents.filter((row) => row.id !== 'COMP-3A'),
+          async (admin, taxonomyId) => {
             const parent: CompetencyRow = { id: 'COMP-1', value: 'Parent One' };
             const moved: CompetencyRow = { id: 'COMP-1A', value: 'Child One', parentId: 'COMP-3' };
             // COMP-3 has no row, so the import deletes it. The moved tag's row number
@@ -1235,7 +1014,7 @@ test.describe(
               for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
-                taxonomy.id,
+                taxonomyId,
                 file,
                 ['COMP-3'],
               )) {
@@ -1246,33 +1025,20 @@ test.describe(
                 ).toBe(true);
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a row that keeps the current parent the import deletes', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('keeps-deleted-parent'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'keeps-deleted-parent',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-3A', value: 'Child Three', parentId: 'COMP-3' },
             ];
@@ -1281,40 +1047,27 @@ test.describe(
             for (const { endpoint, lines } of await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               file,
               ['COMP-3'],
             )) {
               expect(lines, `${endpoint}: one error line`).toHaveLength(1);
               expect(namesRow(lines[0] ?? '', 1), `${endpoint}: the line names row 1`).toBe(true);
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a new tag and a renamed tag under a tag the import deletes', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('new-renamed-under-deleted'),
-                rows: COMPETENCY_SETS.pair,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'new-renamed-under-deleted',
+          COMPETENCY_SETS.pair,
+          async (admin, taxonomyId) => {
             // COMP-B has no row in either file, so the import deletes it.
             for (const { label, rows, row } of [
               {
@@ -1342,7 +1095,7 @@ test.describe(
               for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
-                taxonomy.id,
+                taxonomyId,
                 file,
                 ['COMP-B'],
               )) {
@@ -1353,33 +1106,20 @@ test.describe(
                 ).toBe(true);
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects every row that names a deleted parent in one pass', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('every-row-deleted-parent'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'every-row-deleted-parent',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-3A', value: 'Child Three', parentId: 'COMP-3' },
               { id: 'COMP-N1', value: 'Tag N1', parentId: 'COMP-3' },
@@ -1392,7 +1132,7 @@ test.describe(
               for (const { endpoint, lines } of await expectRejectedByEndpoints(
                 admin,
                 config,
-                taxonomy.id,
+                taxonomyId,
                 file,
                 ['COMP-3'],
               )) {
@@ -1405,33 +1145,20 @@ test.describe(
                 }
               }
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       test('rejects a deleted parent named in another letter case', async ({
         config,
         competencyAdminApi,
       }) => {
-        const created: number[] = [];
-        try {
-          await competencyAdminApi.asAdmin(async (admin) => {
-            const { taxonomy, tags: before } = await seedCompetencyTaxonomy(
-              admin,
-              config,
-              created,
-              {
-                name: name('deleted-parent-other-case'),
-                rows: COMPETENCY_SETS.twoParents,
-              },
-            );
+        await expectUnchangedAfter(
+          competencyAdminApi,
+          config,
+          'deleted-parent-other-case',
+          COMPETENCY_SETS.twoParents,
+          async (admin, taxonomyId) => {
             const rows: CompetencyRow[] = [
               { id: 'COMP-3A', value: 'Child Three', parentId: 'comp-3' },
             ];
@@ -1440,22 +1167,15 @@ test.describe(
             for (const { endpoint, lines } of await expectRejectedByEndpoints(
               admin,
               config,
-              taxonomy.id,
+              taxonomyId,
               file,
               ['comp-3'],
             )) {
               expect(lines, `${endpoint}: one error line`).toHaveLength(1);
               expect(namesRow(lines[0] ?? '', 1), `${endpoint}: the line names row 1`).toBe(true);
             }
-            expect(await readTagIds(admin, config, taxonomy.id), 'taxonomy unchanged').toEqual(
-              before,
-            );
-          });
-        } finally {
-          await competencyAdminApi.asAdmin((admin) =>
-            deleteTaxonomiesBestEffort(admin, config, created),
-          );
-        }
+          },
+        );
       });
 
       /**
