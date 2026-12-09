@@ -60,9 +60,10 @@ test.describe(
       },
     );
 
-    // NOTES-001: HTML components are the extracted `xblocks_contrib` HtmlBlock by
-    // default, which the platform's notes decorator does not wrap, so there is no
-    // annotatable text in a unit to take a note on.
+    // NOTES-001: before openedx-platform#38748 the extracted HTML block was not
+    // wrapped for the notes tool, so a unit had no annotatable text to take a note
+    // on. Runs everywhere, and is an expected failure where
+    // `notes-html-annotatable` is undeclared.
     test(
       'takes a note on a unit’s text and lists it on the Notes page',
       {
@@ -72,7 +73,10 @@ test.describe(
         ],
       },
       async ({ request, config, contentCourse, ownSection, roundTripLearner }) => {
-        test.fail(true, 'NOTES-001: the extracted HTML block is not annotatable');
+        test.fail(
+          !config.capabilities.has('notes-html-annotatable'),
+          'NOTES-001: the extracted HTML block is not annotatable',
+        );
         const unit = ownSection.units[0]!;
         await publishXBlock(request, config, unit.usageKey);
         await updateAdvancedSettings(request, config, contentCourse.courseKey, { edxnotes: true });

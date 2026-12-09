@@ -34,8 +34,8 @@ If one turns out to be open after all, move it back.
 | `LIB-002`   | `openedx/frontend-app-course-authoring` (course "Review Content Updates" tab) | **resolved — by design** (2026-10-13): async link creation, not a defect; TC-00348 uses a fresh course + reload-poll, TC-00346 uses the unlagged unit-page path |
 | `INSTR-004` | `openedx/edx-platform` (course-home dates API omits a graded subsection) | **resolved** — by design: assignment dates are gated on the `course_experience.relative_dates` flag (default off); date extensions are asserted through `progress`
 | `EXAM-001`  | `openedx/frontend-lib-special-exams` 5.0.0 (CommonJS build bundles a second React Query; learning MFE crashes on `main`) | **fixed** in 5.0.1 (2026-10-16) - [frontend-lib-special-exams#178](https://github.com/openedx/frontend-lib-special-exams/issues/178) (tracked here as [#148](https://github.com/openedx/end-to-end-tests/issues/148)); was a `main`-only regression from 2026-10-15, no `fixme`
-| `NOTES-001` | `openedx/edx-platform` / `openedx/xblocks-contrib` (HTML blocks not annotatable) | **fixed on `master`** (2026-12-03) - [openedx-platform#39223](https://github.com/openedx/openedx-platform/issues/39223) closed by [#38748](https://github.com/openedx/openedx-platform/pull/38748) (tracked here as [#123](https://github.com/openedx/end-to-end-tests/issues/123)); `test.fail` on TC-00038's take-a-note test stays until the fix is re-measured on `main`
-| `CERT-002`  | `openedx/edx-platform` (certificate web view 500 without a marketing site; regression on `master`) | **fixed on `master`** (2026-10-20) - [openedx-platform#39222](https://github.com/openedx/openedx-platform/issues/39222) closed, fix [#39247](https://github.com/openedx/openedx-platform/pull/39247) merged (tracked here as [#122](https://github.com/openedx/end-to-end-tests/issues/122)); TC-00033's render test gated on `certificate-web-view`, still undeclared on `main` until the fix is re-measured there
+| `NOTES-001` | `openedx/edx-platform` / `openedx/xblocks-contrib` (HTML blocks not annotatable) | **fixed on `master`** (2026-12-03) - [openedx-platform#39223](https://github.com/openedx/openedx-platform/issues/39223) closed by [#38748](https://github.com/openedx/openedx-platform/pull/38748) (tracked here as [#123](https://github.com/openedx/end-to-end-tests/issues/123)); TC-00038's take-a-note test is an expected failure only where `notes-html-annotatable` is undeclared (`verawood`)
+| `CERT-002`  | `openedx/edx-platform` (certificate web view 500 without a marketing site; regression on `master`) | **fixed on `master`** (2026-10-20) - [openedx-platform#39222](https://github.com/openedx/openedx-platform/issues/39222) closed, fix [#39247](https://github.com/openedx/openedx-platform/pull/39247) merged (tracked here as [#122](https://github.com/openedx/end-to-end-tests/issues/122)); TC-00033's render test gated on `certificate-web-view`, declared for `main` again (2026-12-09)
 | `INSTR-008` | `openedx/edx-platform` (TC-00522, wg-build-test-release#608)  | **not reproduced** — case committed green on both targets
 | `LIB-006`   | `openedx/frontend-app-authoring` (TC-00422, wg-build-test-release#604) | **not reproduced** — case committed green on both targets
 | `AUTH-003`  | `openedx/frontend-app-authoring` (TC-00491/00496, wg-build-test-release#587/#578) | **not reproduced** — all three cases committed green on both targets
@@ -762,8 +762,13 @@ then reports an unexpected pass there.
 
 **Status (2026-12-08):** fixed on `master` —
 [openedx-platform#38748](https://github.com/openedx/openedx-platform/pull/38748)
-merged 2026-12-03 and closed the issue. Not yet re-measured here: the
-`test.fail` stays until a `main` run reports the unexpected pass.
+merged 2026-12-03 and closed the issue. CI's `main` runs from 2026-12-07 show
+the block wrapped and the annotator's add button offered. The test still failed
+there for a reason of its own: its synthetic `mouseup` carried no coordinates,
+so the annotator placed the button outside the unit frame and the click never
+reached it. `takeNote` now gives the event a point inside the paragraph, and
+the marker is conditional on the `notes-html-annotatable` capability, declared
+for `main` only (2026-12-09).
 
 ### `CERT-002` — the certificate web view answers 500 on an install with no marketing site (a regression on `master`)
 
@@ -804,8 +809,9 @@ capability.
 the first fix was reverted the same day
 ([#39245](https://github.com/openedx/openedx-platform/pull/39245)) and
 re-landed as [#39247](https://github.com/openedx/openedx-platform/pull/39247),
-merged 2026-10-20. Not yet re-measured here: declare `certificate-web-view` for
-`main` once a run there renders the certificate.
+merged 2026-10-20. The scheduled `main` run of 2026-12-07 tested a platform
+commit that carries it, so `certificate-web-view` is declared for `main` again
+(2026-12-09) and TC-00033's render test runs there.
 
 ### `XBLOCK-002` — on `verawood` the recommender's Studio editor forgets its settings
 

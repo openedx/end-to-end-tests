@@ -90,8 +90,8 @@ test.describe(
       },
     );
 
-    // Gated on `certificate-web-view`: on `master` the view answers 500 on an
-    // install with no marketing site (`CERT-002`).
+    // Gated on `certificate-web-view`: `master` answered 500 on an install with
+    // no marketing site (`CERT-002`) until openedx-platform#39247.
     test(
       'renders the certificate for the learner and the course',
       {

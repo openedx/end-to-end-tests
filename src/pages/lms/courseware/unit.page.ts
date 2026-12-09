@@ -435,6 +435,11 @@ export class UnitPage {
    * Takes a note on the first paragraph of an annotatable component in the unit:
    * selects the paragraph's text, presses the annotator's add button, types the
    * note and saves it. Resolves once the notes service has stored it.
+   *
+   * The annotator places its add button 48px above and 24px left of the
+   * `mouseup` that ends the selection, so the event carries a point at the
+   * paragraph's foot: one with no coordinates puts the button outside the
+   * frame, where it cannot be pressed.
    */
   async takeNote(text: string): Promise<Response> {
     const paragraph = this.contentFrame.locator(`${COURSEWARE_SELECTORS.notesWrapper} p`).first();
@@ -444,7 +449,14 @@ export class UnitPage {
       const selection = element.ownerDocument.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);
-      element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      const box = element.getBoundingClientRect();
+      element.dispatchEvent(
+        new MouseEvent('mouseup', {
+          bubbles: true,
+          clientX: box.left + Math.max(box.width / 2, 24),
+          clientY: Math.max(box.bottom, 48),
+        }),
+      );
     });
     await this.contentFrame.locator(COURSEWARE_SELECTORS.notesAdder).click();
     await this.contentFrame.locator(COURSEWARE_SELECTORS.notesEditorText).fill(text);
