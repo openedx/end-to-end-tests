@@ -372,6 +372,13 @@ export const CAPABILITIES = [
   // where it works, like `rbac-error-view-action`, so the regression is an
   // undeclared capability rather than a permanently red case.
   'component-access-reopen',
+  // **The Live dialog shows an error when its configuration cannot be read.**
+  // From frontend-app-authoring#3400 a failed read of the course's Live
+  // configuration shows the connection-error alert. Before it (`verawood`
+  // included) the dialog renders an empty form that a Save would write over
+  // the saved settings (`AUTH-008`). Declared where the authoring MFE has the
+  // fix.
+  'live-settings-load-error',
   // --- Installation settings a test depends on -------------------------------
   // Each of these used to be a runtime probe that skipped the case it did not
   // describe. Declaring the setting instead makes the selection explicit (a CI

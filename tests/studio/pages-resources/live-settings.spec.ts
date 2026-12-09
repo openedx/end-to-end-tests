@@ -145,12 +145,16 @@ test.describe(
       },
     );
 
-    // AUTH-008: before frontend-app-authoring#3400 the dialog ignored a failed
-    // read and rendered an empty form that a Save would write over the saved
-    // settings.
+    // Gated on `live-settings-load-error`: before frontend-app-authoring#3400
+    // the dialog ignored a failed read and rendered an empty form that a Save
+    // would write over the saved settings (`AUTH-008`), so `verawood` leaves it
+    // undeclared.
     test(
       'a Live configuration that fails to load shows an error, not an empty form',
-      { annotation: issue('https://github.com/openedx/frontend-app-authoring/pull/3400') },
+      {
+        tag: '@live-settings-load-error',
+        annotation: issue('https://github.com/openedx/frontend-app-authoring/pull/3400'),
+      },
       async ({ page, authoredCourse, liveSettingsPage, studioAuthorSession }) => {
         void studioAuthorSession;
         // ADR-0003: one route, made to fail, for this test only. The course is

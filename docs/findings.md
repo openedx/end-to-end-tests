@@ -128,7 +128,7 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `ASPECTS-009` | `openedx/frontend-plugin-aspects` 3.0.1 on authoring `master`: the outline cards' Analytics buttons show the course | open, gated — TC-00314's card case needs `analytics-in-context-cards`, declared where it works
 | `ORA-001` | `openedx/frontend-app-ora-grading` (the submissions list's icon link to the ORA is unnamed) | open, not filed, no `fixme` - `link-name` on the `ora-grading-list` scan, tolerated by the global baseline's `BASE-001` entry
 | `PLAT-012`  | `openedx/edx-platform` + `openedx/xblock-lti-consumer` (course-level LTI configurations collide on an empty block location) | **filed** - [xblock-lti-consumer#765](https://github.com/openedx/xblock-lti-consumer/issues/765), `fixme` on the Live save case in `tests/studio/pages-resources/live-settings.spec.ts`; the discussions provider-change case stops at the confirmation
-| `AUTH-008`  | `openedx/frontend-app-authoring` (Live dialog renders an empty form when its configuration read fails) | **resolved** by [frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400) (2026-12-09); the error case in `tests/studio/pages-resources/live-settings.spec.ts` passes with it and carries no marker
+| `AUTH-008`  | `openedx/frontend-app-authoring` (Live dialog renders an empty form when its configuration read fails) | open, fix PR [frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400) open; the error case in `tests/studio/pages-resources/live-settings.spec.ts` is gated `live-settings-load-error`, declared on `main`
 | `FILES-005` | `openedx/frontend-app-authoring` (Files page with 50 files answers a click about 14 s late on CI) | open, not filed, no `fixme` - `FilesPage.setView` waits for the click under the navigation timeout
 
 ---
@@ -2675,11 +2675,12 @@ empty form. Saving it would write empty values over the course's configuration.
 **Expected:** the connection-error alert in place of the form, as the other
 app dialogs do.
 
-**Coverage impact:** resolved by frontend-app-authoring#3400 (the Redux
+**Coverage impact:** open, fix PR frontend-app-authoring#3400 open (the Redux
 removal passes the read's error state to the dialog), checked against its
 branch on 2026-12-09. The error case in `live-settings.spec.ts`, which
-intercepts that one read under ADR-0003, no longer carries a `test.fail`; it
-fails on an authoring MFE without the fix.
+intercepts that one read under ADR-0003, is gated on the
+`live-settings-load-error` capability, declared for `main`: it fails there
+until the pull request merges.
 
 ### `FILES-005` - the Files page with a full page of files answers a click late
 
