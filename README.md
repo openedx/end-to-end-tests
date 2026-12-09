@@ -741,6 +741,7 @@ docs/
   decisions/           # ADRs
   capabilities.md      # every capability: meaning, releases, CI declarations
   findings.md          # defects the suite has surfaced
+  findings_resolved.md # findings no longer open: fixed, by design, not reproduced
   coverage_gaps.md     # untested areas; BTR cases needing a manual check
 ```
 

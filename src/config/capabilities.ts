@@ -316,12 +316,12 @@ export const CAPABILITIES = [
   // permanently red case.
   'rbac-error-view-action',
   // The **certificate web view renders** on an install with no marketing site.
-  // On `master` `marketing_link()` no longer falls back to the LMS's own pages
-  // (`MKTG_URL_LINK_MAP`), so the About link is unset, the view's footer
-  // context never defines `company_about_url` and the page answers 500
-  // (`CERT-002`); earlier releases render it. Declared where it renders, like
-  // `rbac-error-view-action`, so the regression is an undeclared capability
-  // rather than a permanently red case.
+  // On `master`, once `marketing_link()` stopped falling back to the LMS's own
+  // pages (`MKTG_URL_LINK_MAP`, openedx-platform#38720), the About link was
+  // unset, the view's footer context never defined `company_about_url` and the
+  // page answered 500 (`CERT-002`), until openedx-platform#39247 (2026-10-20).
+  // Every named release and current `master` render it; an install built from
+  // `master` between those two changes does not, and leaves this undeclared.
   'certificate-web-view',
   // The **recommender's Studio editor shows the settings it saved**. Before
   // recommender-xblock 5.1.0 (`verawood` pins 5.0.0) the editor rendered its
@@ -330,6 +330,13 @@ export const CAPABILITIES = [
   // renders the saved configuration. Declared where it does, so the gap is an
   // undeclared capability rather than a permanently red case.
   'recommender-studio-settings',
+  // **HTML components are annotatable** by the notes tool. The extracted HTML
+  // block (the default since `verawood`) carried no notes support, so a unit
+  // rendered the tool but nothing a learner could take a note on (`NOTES-001`);
+  // from openedx-platform#38748 (`master`, 2026-12-03) the LMS wraps the block
+  // itself. The take-a-note case of TC-00038 runs everywhere and is an expected
+  // failure where this is undeclared. Requires `notes` (`CAPABILITY_REQUIRES`).
+  'notes-html-annotatable',
   // **Un-hiding a unit leaves a draft.** From frontend-app-authoring#3284
   // (`master`, 2026-10-22) the outline's unit Configure dialog auto-publishes
   // only when it hides a unit from learners; un-hiding (and content-group or
@@ -513,6 +520,7 @@ export const CAPABILITY_REQUIRES: Readonly<Partial<Record<Capability, Capability
   competencies: 'taxonomies',
   'content-libraries-v1-create': 'content-libraries-v1',
   'ora-grading': 'ora',
+  'notes-html-annotatable': 'notes',
   'lti-tool': 'lti',
   'lti-tool-claims': 'lti-tool',
   'lti-tool-services': 'lti-tool-claims',

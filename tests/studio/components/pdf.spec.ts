@@ -5,6 +5,7 @@ import {
   STUDIO_EDITOR_SELECTORS,
   TIMEOUTS,
   advancedBlockRoot,
+  escapeRegExp,
 } from '../../../src/config';
 import {
   advancedComponentTypes,
@@ -133,12 +134,15 @@ test.describe(
         expect(saved.ok()).toBe(true);
 
         expect((await fetchPdfFields(request, config, pdfKey)).url).toBe(url);
+        // Studio's preview rewrites every iframe's `src` a moment after it renders
+        // (`handle_iframe_binding.js` appends `wmode=transparent`), so the bare URL
+        // shows only briefly: accept the file's URL with or without a query string.
         await expect(
           studioUnitPage
             .component(pdfKey)
             .locator(advancedBlockRoot('pdf'))
             .locator(ADVANCED_BLOCK_SELECTORS.embedFrame),
-        ).toHaveAttribute('src', url);
+        ).toHaveAttribute('src', new RegExp(`^${escapeRegExp(url)}(\\?.*)?$`));
       },
     );
 

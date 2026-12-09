@@ -85,7 +85,7 @@ One row per case, sorted by Test ID. `Reason` is one of:
 | TC-00021 | wording | "Renders properly" with links labeled My Courses / Discover and seven named menu options incl. Order History. On `main` these run as expected failures for known chrome defects (`BASE-004`, `BASE-005`, `BASE-006`, `LEARN-002`, `FP-001`); the run report names the defect and the chrome. `verawood` verifies them. |
 | TC-00023 | wording | "Renders properly" with links labeled Courses, Programs, Discover New and named menu options. |
 | TC-00036 | wording | Expects the ribbon text to change between "bookmark this page" and "bookmarked". |
-| TC-00038 | partial | Taking a note runs as an expected failure (`NOTES-001`); the Notes tab and the show/hide switch are verified. |
+| TC-00038 | partial | Taking a note is verified on `main`; on `verawood` it runs as an expected failure (`NOTES-001`, `notes-html-annotatable` undeclared). The Notes tab and the show/hide switch are verified everywhere. |
 | TC-00048 | no test | The active unit is marked by colour only: no aria-current, no selected-state class, so there is nothing non-localized to assert (tests/lms/courseware/sidebar.spec.ts). |
 | TC-00049 | wording | Expects the label "Course Outline" at the top of the sidebar. |
 | TC-00051 | partial | The opened unit's content and URL are checked, not that it becomes the highlighted unit: the active unit is marked by colour only. |
