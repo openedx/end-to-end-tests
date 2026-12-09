@@ -100,10 +100,11 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `FILES-004` | `openedx/frontend-app-authoring` (Files search, TC-00136)      | open, not filed — sheet wording: TC-00136's separate-words test asserts the substring search and is marked `disputed`; a term with a space that is one substring of the name is verified |
 | `TAG-003`   | `openedx/frontend-app-authoring` (tag drawer a11y)           | open, no `fixme` — three rules baselined on the `studio-tag-drawer` scan only |
 | `TAG-004`   | `openedx/frontend-app-authoring` (taxonomy pages' breadcrumb a11y) | open, no `fixme` — `list` baselined on the `studio-taxonomy-detail`, `studio-taxonomy-detail-create-tag` and `studio-competency-management` scans only |
-| `TAG-005`   | `openedx/frontend-app-authoring` (taxonomy import wizard, filed as openedx-core#827) | **filed** - [openedx-core#827](https://github.com/openedx/openedx-core/issues/827), no `fixme` — worked around in `taxonomy-type.spec.ts`, `import-competency-framework.spec.ts`, `taxonomy-reimport-previous-id.spec.ts`, `tag-external-id.spec.ts` and `taxonomy-reimport-parents.spec.ts` (a page load before each wizard run, a different file on re-import or when the wizard is reopened without a reload) |
+| `TAG-005`   | `openedx/frontend-app-authoring` (taxonomy import wizard, filed as openedx-core#827) | **filed** - [openedx-core#827](https://github.com/openedx/openedx-core/issues/827), no `fixme` — worked around in `taxonomy-type.spec.ts`, `import-competency-framework.spec.ts`, `taxonomy-reimport-previous-id.spec.ts`, `tag-external-id.spec.ts`, `taxonomy-reimport-parents.spec.ts` and `taxonomy-reimport-errors.spec.ts` (a page load before each wizard run, a different file on re-import or when the wizard is reopened without a reload) |
 | `TAG-006`   | `openedx/frontend-app-authoring` (taxonomy card fixed width) | open, not filed, not asserted — `competency-entry-points.spec.ts` asserts the #663 AC (menu items inside the width, footer button visible and clickable) |
 | `TAG-007`   | `openedx/openedx-core` (`tag_pre_delete` lineage filter not scoped to the taxonomy) | **filed** - [openedx-core#934](https://github.com/openedx/openedx-core/issues/934), not asserted — slows taxonomy deletes in fixture cleanup on a stack with leftover suite ObjectTags |
 | `TAG-008`   | `openedx/frontend-app-authoring` (tag row actions menu items have no distinguishing attribute) | open, not filed, not asserted — `renameTag()` in `taxonomy-detail.page.ts` picks Rename by its position in the menu |
+| `TAG-009`   | `openedx/frontend-app-authoring` (re-import wizard Upload step, plan error not announced) | open, not filed, not asserted — `uploadError` in `src/config/selectors/taxonomies.ts` finds the block structurally |
 | `STUDIO-010` | `openedx/frontend-app-authoring` (Textbooks list markup, unnamed card actions on verawood) | open, no `fixme` — `list` and `button-name` baselined on the `studio-textbooks` scan only |
 | `STUDIO-011` | `openedx/frontend-app-authoring` (`verawood`: an outline rename is saved twice) | open, no `fixme` — fixed on `master`; `rename()` in `course-outline.page.ts` retries opening the next field |
 | `STUDIO-012` | `openedx/frontend-app-authoring` (TinyMCE 8 editor iframe has no title in Chromium) | open, no `fixme` — `frame-title` baselined on the `studio-schedule-details` scan only |
@@ -1279,8 +1280,9 @@ import wizard has the same bug: every wizard run in
 failed import" in the same file reopens the wizard without a reload with a different
 file (JSON after the CSV). Every wizard run in
 `tests/studio/tagging/taxonomy-reimport-previous-id.spec.ts`,
-`tests/studio/tagging/tag-external-id.spec.ts` and
-`tests/studio/tagging/taxonomy-reimport-parents.spec.ts` reloads with
+`tests/studio/tagging/tag-external-id.spec.ts`,
+`tests/studio/tagging/taxonomy-reimport-parents.spec.ts` and
+`tests/studio/tagging/taxonomy-reimport-errors.spec.ts` reloads with
 `detail.goto()` first. The workaround comes out
 once #827 is fixed.
 
@@ -1352,6 +1354,24 @@ open menu, so a reordered or extended menu would click the wrong item.
 
 **Upstream ask:** a structural marker on each item rather than a test id, for example an
 `id` per item in the shape of the toggle's `dropdown-toggle-for-tag-<id>`.
+
+### `TAG-009` — the re-import wizard's plan error is not announced to a screen reader
+
+**Where:** the authoring MFE's taxonomy re-import wizard, Upload step
+(`src/taxonomy/import-tags/steps/UploadStep.tsx`), read in the local checkout on 2026-11-30.
+
+**What happens:** when the backend rejects the chosen file, the step shows the error in a
+`Container` with the `alert alert-danger` classes. The block has no `role="alert"` and no
+`aria-live`, so a screen reader does not announce it when it appears after a file is chosen
+(WCAG 2.2 SC 4.1.3, Status Messages). axe does not flag it.
+
+**Coverage impact:** open, not filed, not asserted. The suite finds the block structurally:
+`uploadError` in `src/config/selectors/taxonomies.ts` is the direct child `.alert-danger` of
+the `upload-step` container, which is reliable.
+
+**Upstream ask:** `role="alert"` on that block, a structural change that also helps
+assistive technology. `uploadError` can then anchor on the role instead of the Bootstrap
+class.
 
 ### The upload-agreement bump raced its own acceptance (suite-side)
 

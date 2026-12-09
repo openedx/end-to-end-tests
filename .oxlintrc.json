@@ -147,7 +147,8 @@
               "checkA11y",
               "expectReportDownloaded",
               "expectErrorNotRedirect",
-              "expectRenderedForLearner"
+              "expectRenderedForLearner",
+              "expectUnchangedAfter"
             ]
           }
         ],
