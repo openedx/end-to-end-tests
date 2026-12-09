@@ -509,7 +509,8 @@ frontend-base conversion moves apps between frontends.
   certificate request are Django form views that also need CSRF.
 - **Platform switches are scoped.** Course e-mail is turned on for the content
   course alone (`courseEmailEnabled`: the flag with course authorization still
-  required, plus one authorization), and the certificate switch is locked (see
+  required, plus one authorization), or left as it is where the install already
+  has it on for every course, and the certificate switch is locked (see
   "Instructor-dashboard round trips").
 - **Read language back through the browser.** The LMS copies the language
   cookie a request carries into `pref-lang`, so a language case reads the

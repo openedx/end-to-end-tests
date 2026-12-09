@@ -414,8 +414,8 @@ export interface TestFixtures {
   courseEmailEnabled: void;
   /**
    * Turns course e-mail on for one course of the test's own (a per-test
-   * `authoringCourse`), the same scoped way as {@link courseEmailEnabled}: the
-   * flag with course authorization required, plus that course's authorization.
+   * `authoringCourse`), the same scoped way as {@link courseEmailEnabled}: only
+   * what the install's flag still lacks for that course is written.
    * Skips without an admin account.
    */
   courseEmailFor: (courseKey: string) => Promise<void>;

@@ -168,12 +168,16 @@ Rules:
   the platform keeps a profile private), and `profileViewer` is another fresh
   learner on its own request context, whose reading of the account decides a
   visibility case.
-- **Course e-mail is switched on for one course.** `courseEmailEnabled` turns on
-  the platform's `BulkEmailFlag` with course authorization still required and
-  authorizes the content course alone (Django admin, under the admin lock), so
-  no other course gains e-mail. The row is left in place: configuration rows
-  are history, and the content course is the suite's own. `courseEmailFor`
-  does the same for one course of the test's own (an `authoringCourse`).
+- **Course e-mail is switched on for one course.** Where the platform's
+  `BulkEmailFlag` is off, `courseEmailEnabled` turns it on with course
+  authorization still required and authorizes the content course alone (Django
+  admin, under the admin lock), so no other course gains e-mail. Where the flag
+  already requires authorization, only the course is authorized. Where e-mail
+  is already on for every course, nothing is written: a new flag row requiring
+  authorization would take e-mail away from every other course. Rows are left
+  in place: configuration rows are history, and the content course is the
+  suite's own. `courseEmailFor` does the same for one course of the test's own
+  (an `authoringCourse`).
 - **The certificate auto-generation switch is locked.** Every
   `certificateLearner` holds the `certificate-auto-generation` lock shared;
   `certificateSwitch` holds it exclusively, starts from the switch off, turns it
