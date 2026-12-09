@@ -21,9 +21,11 @@ import {
 
 /**
  * Re-importing a Competency taxonomy whose tags have parents (openedx-core #858,
- * https://github.com/openedx/openedx-core/issues/858, PR #877): a parent's ID can change
- * or two parents can exchange IDs, a child can move to another parent, and none of it
- * depends on the order of the rows in the file. No BTR case maps to these.
+ * https://github.com/openedx/openedx-core/issues/858, PR #877, and #893,
+ * https://github.com/openedx/openedx-core/issues/893): a parent's ID can change or two
+ * parents can exchange IDs, a child can move to another parent, and none of it depends on
+ * the order of the rows in the file. A child whose parent the import deletes can become a
+ * root or move under another kept tag. No BTR case maps to these.
  *
  * The `twoParents` set has two parents, each with one child. The "exchange" file gives each parent the
  * other's ID with `previous_id` and points each child at its own parent's new ID, so the
@@ -340,6 +342,141 @@ test.describe(
         expect(tagCountFor(counts, unit)).toBe(2);
       } finally {
         await clearObjectTagsBestEffort(authorRequest, config, applied);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
+      }
+    });
+
+    test('makes a kept child a root and keeps its unit tag when the file omits its parent', async ({
+      ownSection,
+      competencyAdminApi,
+      request: authorRequest,
+      config,
+    }) => {
+      const unit = only(ownSection.units).usageKey;
+      const created: number[] = [];
+      const applied: { objectId: string; taxonomyId: number }[] = [];
+      try {
+        const { taxonomy, tags: before } = await competencyAdminApi.asAdmin((admin) =>
+          seedCompetencyTaxonomy(admin, config, created, {
+            name: name('kept-child-root'),
+            rows: COMPETENCY_SETS.twoParents,
+            org: competencyAdminApi.org,
+          }),
+        );
+        applied.push({ objectId: unit, taxonomyId: taxonomy.id });
+        await setObjectTags(authorRequest, config, unit, taxonomy.id, ['Child Three']);
+
+        // Only the child's row, without a parent_id; its parent and the other tags have no row.
+        const after = await competencyAdminApi.asAdmin(async (admin) => {
+          await reimportThroughApi(
+            admin,
+            config,
+            taxonomy.id,
+            competencyImportFile([{ id: 'COMP-3A', value: 'Child Three' }], { format: 'csv' }),
+          );
+          return readTagIds(admin, config, taxonomy.id);
+        });
+        expect(shapeOf(after)).toEqual({
+          'Child Three': { externalId: 'COMP-3A', parentValue: null },
+        });
+        expect(internalIdOf(after, 'Child Three'), 'same tag').toBe(
+          internalIdOf(before, 'Child Three'),
+        );
+        expect(await appliedValues(authorRequest, config, unit, taxonomy.id)).toEqual([
+          'Child Three',
+        ]);
+        const counts = await fetchObjectTagCounts(authorRequest, config, [unit]);
+        expect(tagCountFor(counts, unit)).toBe(1);
+      } finally {
+        await clearObjectTagsBestEffort(authorRequest, config, applied);
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
+      }
+    });
+
+    test('moves a kept child under another kept tag when its old parent is deleted', async ({
+      config,
+      competencyAdminApi,
+    }) => {
+      const created: number[] = [];
+      try {
+        const parent: CompetencyRow = { id: 'COMP-1', value: 'Parent One' };
+        const child: CompetencyRow = { id: 'COMP-3A', value: 'Child Three', parentId: 'COMP-1' };
+        // Parent Three has no row, so the import deletes it. Each row order runs on its own taxonomy.
+        for (const [order, rows] of [
+          ['parent-first', [parent, child]],
+          ['child-first', [child, parent]],
+        ] as const) {
+          const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+            seedAndReimport(
+              admin,
+              config,
+              created,
+              name(`child-moves-${order}`),
+              COMPETENCY_SETS.twoParents.filter((row) => row.id !== 'COMP-1A'),
+              competencyImportFile(rows, { format: 'csv' }),
+            ),
+          );
+          expect(shapeOf(after), order).toEqual({
+            'Parent One': { externalId: 'COMP-1', parentValue: null },
+            'Child Three': { externalId: 'COMP-3A', parentValue: 'Parent One' },
+          });
+          for (const value of ['Parent One', 'Child Three']) {
+            expect(internalIdOf(after, value), `${value} keeps its database id (${order})`).toBe(
+              internalIdOf(before, value),
+            );
+          }
+        }
+      } finally {
+        await competencyAdminApi.asAdmin((admin) =>
+          deleteTaxonomiesBestEffort(admin, config, created),
+        );
+      }
+    });
+
+    test('moves a child under the tag renamed onto the ID it names', async ({
+      config,
+      competencyAdminApi,
+    }) => {
+      const created: number[] = [];
+      try {
+        const renamed: CompetencyRow = { id: 'COMP-3', value: 'Parent One', previousId: 'COMP-1' };
+        const childUnder = (parentId: string): CompetencyRow => ({
+          id: 'COMP-3A',
+          value: 'Child Three',
+          parentId,
+        });
+        // The tag that held COMP-3 has no row, so the import deletes it, and Parent One takes
+        // its ID. The child names that ID, in the same case, in another case, or before the row.
+        for (const [variant, rows] of [
+          ['same-case', [renamed, childUnder('COMP-3')]],
+          ['other-case', [renamed, childUnder('comp-3')]],
+          ['child-first', [childUnder('COMP-3'), renamed]],
+        ] as const) {
+          const { before, after } = await competencyAdminApi.asAdmin((admin) =>
+            seedAndReimport(
+              admin,
+              config,
+              created,
+              name(`renamed-onto-${variant}`),
+              COMPETENCY_SETS.twoParents.filter((row) => row.id !== 'COMP-1A'),
+              competencyImportFile(rows, { format: 'csv' }),
+            ),
+          );
+          expect(shapeOf(after), variant).toEqual({
+            'Parent One': { externalId: 'COMP-3', parentValue: null },
+            'Child Three': { externalId: 'COMP-3A', parentValue: 'Parent One' },
+          });
+          for (const value of ['Parent One', 'Child Three']) {
+            expect(internalIdOf(after, value), `${value} keeps its database id (${variant})`).toBe(
+              internalIdOf(before, value),
+            );
+          }
+        }
+      } finally {
         await competencyAdminApi.asAdmin((admin) =>
           deleteTaxonomiesBestEffort(admin, config, created),
         );
