@@ -145,24 +145,14 @@ test.describe(
       },
     );
 
+    // AUTH-008: before frontend-app-authoring#3400 the dialog ignored a failed
+    // read and rendered an empty form that a Save would write over the saved
+    // settings.
     test(
       'a Live configuration that fails to load shows an error, not an empty form',
-      {
-        annotation: [
-          issue('https://github.com/openedx/frontend-app-authoring/pull/3400'),
-          knownGap(
-            'AUTH-008: on master the Live dialog ignores a failed configuration read and ' +
-              'renders an empty form that a Save would write over the saved settings.',
-          ),
-        ],
-      },
+      { annotation: issue('https://github.com/openedx/frontend-app-authoring/pull/3400') },
       async ({ page, authoredCourse, liveSettingsPage, studioAuthorSession }) => {
         void studioAuthorSession;
-        test.fail(
-          true,
-          'AUTH-008: the Live dialog shows an empty form when its configuration read fails ' +
-            '(fixed by frontend-app-authoring#3400).',
-        );
         // ADR-0003: one route, made to fail, for this test only. The course is
         // only read.
         const route = `**${COURSE_LIVE_CONFIG_PATH}**`;
