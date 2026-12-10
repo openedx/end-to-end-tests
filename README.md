@@ -649,6 +649,10 @@ cannot mix releases. `ci.yml` warns (without failing) about releases that have
 no variable. Details and the local re-publish command:
 [`src/reporting/README.md`](src/reporting/README.md#publishing-to-the-btr-results-sheets).
 
+A BTR test-plan sheet shows these results beside its cases by importing the
+results sheet's `Export` tab. The setup, with the formulas and the Apps Script
+it uses, is in [`docs/btr_test_plan_sheet.md`](docs/btr_test_plan_sheet.md).
+
 ### Consuming the suite from another CI system
 
 The two workflows above are how _this_ repository runs the suite. A deployment
@@ -743,6 +747,7 @@ docs/
   findings.md          # defects the suite has surfaced
   findings_resolved.md # findings no longer open: fixed, by design, not reproduced
   coverage_gaps.md     # untested areas; BTR cases needing a manual check
+  btr_test_plan_sheet.md  # wiring a BTR test-plan sheet to the e2e results
 ```
 
 The layers have a strict dependency direction —
