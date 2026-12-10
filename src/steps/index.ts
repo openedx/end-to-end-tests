@@ -115,7 +115,7 @@ export {
   type NotificationWait,
 } from './notifications';
 export { linkIn, linkingTo, waitForMail } from './mail';
-export { discussionsSidebarDefect, waitForLearnerTopic } from './discussions';
+export { waitForLearnerTopic } from './discussions';
 export {
   KNOWN_CHROME_DEFECTS,
   anonymousHeaderExpectation,

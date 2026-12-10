@@ -1,6 +1,6 @@
 import { expect, test } from '../../../src/fixtures';
 import { TIMEOUTS } from '../../../src/config';
-import { discussionsSidebarDefect, waitForLearnerTopic } from '../../../src/steps';
+import { waitForLearnerTopic } from '../../../src/steps';
 import { testId } from '../../../src/reporting';
 
 /**
@@ -46,8 +46,6 @@ test.describe(
         );
         expect(offered.satisfied, `topics offered: ${offered.last.join(', ')}`).toBe(true);
         await unitPage.goto(forumUnit.courseKey, forumUnit.sequentialId, forumUnit.unitId);
-        const defect = await discussionsSidebarDefect(learner.page);
-        test.fail(defect !== undefined, defect);
         await expect(unitPage.rightSidebarTriggers).toHaveCount(1);
 
         const panels = async () => ({

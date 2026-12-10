@@ -44,6 +44,7 @@ If one turns out to be open after all, move it back.
 | `XBLOCK-002` | `openedx/RecommenderXBlock` 5.0.0 (`verawood`): the Studio editor shows defaults, not the saved settings | **resolved on `main`** — duplicate of [RecommenderXBlock#135](https://github.com/openedx/RecommenderXBlock/issues/135), fixed in 5.1.0 (tracked here as [#125](https://github.com/openedx/end-to-end-tests/issues/125)); `verawood` still pins 5.0.0; TC-00132 gated on `recommender-studio-settings`, declared for `main` only
 | `ASPECTS-SEC-001` | `openedx/platform-plugin-aspects` (any signed-in user could get a Superset guest token) | **fixed** — [GHSA-hm6j-7x8q-5hqw](https://github.com/openedx/platform-plugin-aspects/security/advisories/GHSA-hm6j-7x8q-5hqw); TC-00552 asserts a learner is refused
 | `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **fix merged** (2026-10-14) — [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177); `fixme` on TC-00548 (the outcome is timing-dependent) stays until a stack running the fix is measured
+| `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning was a frontend app and Discussions a legacy MFE) | **fixed on Tutor `main`** (2026-12-09) — [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387) merged; `test.fail` lifted, TC-00029 and TC-00053 pass |
 
 ---
 
@@ -904,3 +905,47 @@ rewatched percentages depend on the same mart.
 [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177) ("Video
 segment pairing fix"), merged 2026-10-14. Not yet re-measured here: the `fixme`
 stays until a stack whose aspects-dbt carries it is measured.
+
+### `LEARN-004` — no in-context discussions sidebar once Learning is a frontend app
+
+**Where:** Tutor `main` since `overhangio/tutor-mfe` `1f7b3dc`
+([#386](https://github.com/overhangio/tutor-mfe/pull/386), "ship the Learning
+app as a frontend app", merged 2026-12-01): `@openedx/frontend-app-learning`
+1.0.0-alpha.1 in the frontend-base site, beside the legacy Discussions MFE.
+`verawood` is unaffected.
+
+**What happens:** a unit whose discussion topic is enabled in context shows no
+discussions trigger above the unit and no panel beside it. The Discussion tab
+and the Discussions MFE itself still work.
+
+**Cause (read from the published package):** the learning app offers the
+sidebar only when the site provides a route for the role
+`org.openedx.frontend.role.discussionsSidebar`
+(`widgets/DiscussionsSidebar/urls.js`: no route, no widget). tutor-mfe
+registers an external route for `org.openedx.frontend.role.discussions` only.
+The #386 description says the sidebar role was left out on purpose: the legacy
+Discussions MFE has no chromeless route to point it at, and the learning app's
+sidebar README says pointing the role at the legacy MFE embeds the whole
+Discussions page. So no site setting restores the sidebar. It returns when
+Discussions ships as a frontend app
+([tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387), at the
+time a draft that waited on
+[frontend-app-discussions#890](https://github.com/openedx/frontend-app-discussions/pull/890)).
+
+**Resolution (2026-12-10):** fixed on Tutor `main`.
+[tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387) ("ship the
+Discussions app as a frontend app") merged on 2026-12-09, and the nightly
+images built on 2026-12-10 carry it. On those images TC-00053 and TC-00029
+passed on all three attempts while still marked as expected failures (CI run
+48401892266, attempt 2), which is what failed the run. The marker and its
+helper (`discussionsSidebarDefect`) are removed; both cases run unmarked on
+`main` and `verawood`.
+
+**Coverage impact (as measured while open):** not filed. Measured in CI on `main` (runs
+46720856827 and 46744672739, 2026-12-01): TC-00053 ("opening one sidebar
+closes the other") and TC-00029 ("a learner posts, responds, edits and deletes
+from the unit sidebar") fail on all three attempts waiting for
+`.sidebar-trigger-btn`. Both were marked expected failures where the unit page
+rendered in the shell (`discussionsSidebarDefect` in `src/steps/discussions.ts`,
+keyed to the rendered header, not to a release), so they still passed on
+`verawood` and passed unexpectedly on `main` the day the sidebar came back.

@@ -84,7 +84,6 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `FP-001`    | `openedx/frontend-platform` (`<html lang>` never follows the chosen language) | open, `test.fail` on TC-00066's page-language test wherever a legacy header renders one of its pages (`KNOWN_CHROME_DEFECTS`)
 | `LMS-001`   | `openedx/edx-platform` (legacy course Bookmarks page breadcrumb link) | open, no `fixme` — `link-in-text-block` baselined on the `course-bookmarks` scan only
 | `LEARN-003` | `openedx/frontend-app-learning` (course tabs overflow a phone screen) | open, expected failure on TC-00056's "fits the screen" test; page-object workaround for the tray's collapse click
-| `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning is a frontend app and Discussions a legacy MFE) | open — by design until [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387); runtime `test.fail` on TC-00029 and TC-00053 where the unit page renders in the shell (`discussionsSidebarDefect`) |
 | `FOOTER-001` | `openedx/frontend-component-footer` (no legal / copyright line) | open, no `fixme` — TC-00063 and TC-00064 run only where the shell renders the footer (`@frontend-base`)
 | `DEMO-003`  | `openedx/edx-platform` (no effort estimates for courses with external videos) | **filed** - [openedx-platform#39224](https://github.com/openedx/openedx-platform/issues/39224) (tracked here as [#124](https://github.com/openedx/end-to-end-tests/issues/124)), no `fixme` — TC-00027 runs on a video-free course of the suite's own
 | `PROF-002`  | `openedx/frontend-app-profile` (no certificate-visibility control, wg#582) | **filed** — [wg#582](https://github.com/openedx/wg-build-test-release/issues/582), `test.fail` + `knownGap` on TC-00067's UI test
@@ -2017,41 +2016,6 @@ marked an expected failure at phone width (`test.fail` with the reason).
 `UnitPage.collapseSidebar` falls back to invoking the button's click handler
 when a real click cannot land, with a comment naming this finding, so the
 tray's open → collapse → navigate behaviour stays covered at phone width.
-
-### `LEARN-004` — no in-context discussions sidebar once Learning is a frontend app
-
-**Where:** Tutor `main` since `overhangio/tutor-mfe` `1f7b3dc`
-([#386](https://github.com/overhangio/tutor-mfe/pull/386), "ship the Learning
-app as a frontend app", merged 2026-12-01): `@openedx/frontend-app-learning`
-1.0.0-alpha.1 in the frontend-base site, beside the legacy Discussions MFE.
-`verawood` is unaffected.
-
-**What happens:** a unit whose discussion topic is enabled in context shows no
-discussions trigger above the unit and no panel beside it. The Discussion tab
-and the Discussions MFE itself still work.
-
-**Cause (read from the published package):** the learning app offers the
-sidebar only when the site provides a route for the role
-`org.openedx.frontend.role.discussionsSidebar`
-(`widgets/DiscussionsSidebar/urls.js`: no route, no widget). tutor-mfe
-registers an external route for `org.openedx.frontend.role.discussions` only.
-The #386 description says the sidebar role was left out on purpose: the legacy
-Discussions MFE has no chromeless route to point it at, and the learning app's
-sidebar README says pointing the role at the legacy MFE embeds the whole
-Discussions page. So no site setting restores the sidebar. It returns when
-Discussions ships as a frontend app
-([tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387), a draft
-that waits on
-[frontend-app-discussions#890](https://github.com/openedx/frontend-app-discussions/pull/890)).
-
-**Coverage impact:** open, not filed. Measured in CI on `main` (runs
-46720856827 and 46744672739, 2026-12-01): TC-00053 ("opening one sidebar
-closes the other") and TC-00029 ("a learner posts, responds, edits and deletes
-from the unit sidebar") fail on all three attempts waiting for
-`.sidebar-trigger-btn`. Both are marked expected failures where the unit page
-renders in the shell (`discussionsSidebarDefect` in `src/steps/discussions.ts`,
-keyed to the rendered header, not to a release), so they still pass on
-`verawood` and pass unexpectedly on `main` the day the sidebar is back.
 
 ### `PROF-003` — the profile offers no country to choose
 
