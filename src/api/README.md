@@ -291,6 +291,8 @@ outcome").
   the named lock that serialises it (`certificateSwitch`).
 - `bulk-email-admin.ts` — `enableCourseEmail`: the `BulkEmailFlag` and one
   course's `CourseAuthorization`, which the dashboard's "Email settings" needs.
+  It reads the current flag first and writes only what the course still lacks,
+  so an install with e-mail on for every course is left as it is.
 - `django-admin.ts` — the admin-form mechanics the clients above share:
   `openAdminForm` / `postAdminForm` / `readAdminForm` (a whole change form,
   inline formsets included, read back for re-posting), `findAdminRowPk`
