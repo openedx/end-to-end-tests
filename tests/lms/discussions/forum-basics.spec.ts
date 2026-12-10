@@ -12,7 +12,7 @@ import {
   type DiscussionThread,
 } from '../../../src/api';
 import { checkA11y } from '../../../src/a11y';
-import { discussionsSidebarDefect, waitForLearnerTopic } from '../../../src/steps';
+import { waitForLearnerTopic } from '../../../src/steps';
 import { testId } from '../../../src/reporting';
 import { DISCUSSIONS_A11Y_BASELINE, DISCUSSION_TAGS } from './helpers';
 
@@ -45,8 +45,6 @@ test.describe(
         const offered = await waitForLearnerTopic(learner.request, config, courseKey, topicId);
         expect(offered.satisfied, `topics offered: ${offered.last.join(', ')}`).toBe(true);
         await learner.unitPage.goto(courseKey, forumUnit.sequentialId, forumUnit.unitId);
-        const defect = await discussionsSidebarDefect(learner.page);
-        test.fail(defect !== undefined, defect);
         await learner.unitPage.openDiscussionsSidebar();
         const sidebar = learner.sidebarDiscussions;
 
