@@ -1,7 +1,14 @@
 import type { APIRequestContext } from '@playwright/test';
 
 import type { AppConfig } from '../config';
-import { assertAdminPage, openAdminForm, postAdminForm, readAdminForm } from './django-admin';
+import {
+  assertAdminPage,
+  firstAdminResultPk,
+  openAdminForm,
+  postAdminForm,
+  readAdminForm,
+} from './django-admin';
+import { ApiError } from './errors';
 
 /**
  * The platform's course e-mail switches, which have no REST API — only the LMS
@@ -18,7 +25,8 @@ import { assertAdminPage, openAdminForm, postAdminForm, readAdminForm } from './
  * - On with no authorization required: every course already has e-mail, and
  *   nothing is written. A row requiring authorization would take e-mail away
  *   from every course on the install that has no authorization row.
- * - On with authorization required: only the course is authorized.
+ * - On with authorization required: only the course's authorization is
+ *   written: added, or turned on where its row has e-mail off.
  * - Off: the flag is turned on with authorization still required, and the
  *   course is authorized, so no other course on the install gains e-mail.
  *
@@ -49,21 +57,42 @@ export async function enableCourseEmail(
     );
   }
 
-  // The authorization model has one row per course and its admin has no
-  // search, so the change list is read whole for this course's key.
-  const listUrl = `${lms}${AUTHORIZATION_ADMIN}/`;
+  // The authorization admin has no search and lists each row only as its
+  // summary, which names the course whether e-mail is on or off, 100 rows a
+  // page. So the change list is filtered by `course_id`, a plain local-field
+  // lookup the admin permits without `list_filter`; the field is unique, so at
+  // most one row comes back.
+  const what = `Authorizing e-mail for ${courseKey}`;
+  const listUrl = `${lms}${AUTHORIZATION_ADMIN}/?course_id=${encodeURIComponent(courseKey)}`;
   const list = await adminSession.get(listUrl);
   const listHtml = await list.text();
-  assertAdminPage(listHtml, list.status(), listUrl, 'Listing course e-mail authorizations');
-  if (listHtml.includes(courseKey)) return;
+  assertAdminPage(listHtml, list.status(), listUrl, what);
+  // A lookup the admin rejects is redirected to `?e=1`: the whole list.
+  if (new URL(list.url()).searchParams.get('course_id') !== courseKey) {
+    throw new ApiError(`${what}: the admin dropped the course filter (landed on ${list.url()}).`, {
+      status: list.status(),
+      url: listUrl,
+      body: listHtml.slice(0, 300),
+    });
+  }
+
+  const pk = firstAdminResultPk(listHtml, AUTHORIZATION_ADMIN);
+  if (pk !== undefined) {
+    const change = `${lms}${AUTHORIZATION_ADMIN}/${pk}/change/`;
+    const row = await openAdminForm(adminSession, change, what);
+    const fields = readAdminForm(row.html);
+    if (fields.email_enabled === 'on') return;
+    await postAdminForm(adminSession, change, row.token, { ...fields, email_enabled: 'on' }, what);
+    return;
+  }
 
   const add = `${lms}${AUTHORIZATION_ADMIN}/add/`;
-  const form = await openAdminForm(adminSession, add, `Authorizing e-mail for ${courseKey}`);
+  const form = await openAdminForm(adminSession, add, what);
   await postAdminForm(
     adminSession,
     add,
     form.token,
     { course_id: courseKey, email_enabled: 'on' },
-    `Authorizing e-mail for ${courseKey}`,
+    what,
   );
 }
