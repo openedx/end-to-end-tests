@@ -11,7 +11,7 @@ import {
 } from '../../../src/api';
 import { TIMEOUTS, type AppConfig } from '../../../src/config';
 import { expect, test } from '../../../src/fixtures';
-import { issue } from '../../../src/reporting';
+import { issue, knownGap } from '../../../src/reporting';
 import { UnitComponentMenu } from '../../../src/pages/studio/unit-component-menu.block';
 
 /**
@@ -26,47 +26,56 @@ import { UnitComponentMenu } from '../../../src/pages/studio/unit-component-menu
  * id. Groups are a content-group configuration of the test's own course. No BTR
  * case: these pin the unit page's behaviour for the Redux-to-React-Query
  * refactor (`openedx/frontend-app-authoring#3400`).
+ *
+ * The cases that go through the component's menu are held (`fixme`): depending
+ * on load order, Studio's generic dropdown toggle swallows clicks on that menu,
+ * so its items do nothing (`STUDIO-013`).
  */
+const MENU_GAP = knownGap(
+  'STUDIO-013: Studio’s generic dropdown toggle can swallow clicks on a component’s menu in the unit iframe, so its items intermittently do nothing',
+);
+
 test.describe(
   'Studio unit access and library links',
   { tag: ['@regression', '@studio', '@author', '@mfe-authoring'] },
   () => {
     test.describe.configure({ timeout: TIMEOUTS.contentTest });
 
-    test('restricts a component to a content group from its menu', async ({
-      page,
-      config,
-      studioUnitPage,
-      authoringCourse,
-      studioAuthorSession,
-    }) => {
-      void studioAuthorSession;
-      const { unit, component, groups } = await componentWithGroups(
-        page.request,
-        config,
-        authoringCourse.courseKey,
-        `E2E comp-access ${test.info().testId.slice(-6)}`,
-      );
-      const groupA = groups.groups[0]!;
-      const menu = new UnitComponentMenu(page, config);
-      await studioUnitPage.goto(unit.usageKey);
+    test.fixme(
+      'restricts a component to a content group from its menu',
+      { annotation: MENU_GAP },
+      async ({ page, config, studioUnitPage, authoringCourse, studioAuthorSession }) => {
+        void studioAuthorSession;
+        const { unit, component, groups } = await componentWithGroups(
+          page.request,
+          config,
+          authoringCourse.courseKey,
+          `E2E comp-access ${test.info().testId.slice(-6)}`,
+        );
+        const groupA = groups.groups[0]!;
+        const menu = new UnitComponentMenu(page, config);
+        await studioUnitPage.goto(unit.usageKey);
 
-      await menu.openAccess(component);
-      const saved = await menu.restrictAccess(component, groups.name, groupA.id);
-      expect(saved.ok()).toBe(true);
-      await expect(menu.accessDialog).toBeHidden();
-      expect((await fetchXBlockOutline(page.request, config, component)).group_access).toEqual({
-        [String(groups.id)]: [groupA.id],
-      });
-    });
+        await menu.openAccess(component);
+        const saved = await menu.restrictAccess(component, groups.name, groupA.id);
+        expect(saved.ok()).toBe(true);
+        await expect(menu.accessDialog).toBeHidden();
+        expect((await fetchXBlockOutline(page.request, config, component)).group_access).toEqual({
+          [String(groups.id)]: [groupA.id],
+        });
+      },
+    );
 
     // Gated on `component-access-reopen`: on `master` the dialog opened again
     // shows no restriction (`STUDIO-014`), so `main` leaves it undeclared.
-    test(
+    test.fixme(
       'after a component’s access changes, the dialog opened again starts from the change',
       {
         tag: '@component-access-reopen',
-        annotation: issue('https://github.com/openedx/frontend-app-authoring/issues/3407'),
+        annotation: [
+          issue('https://github.com/openedx/frontend-app-authoring/issues/3407'),
+          MENU_GAP,
+        ],
       },
       async ({ page, config, studioUnitPage, authoringCourse, studioAuthorSession }) => {
         void studioAuthorSession;
@@ -129,9 +138,9 @@ test.describe(
       },
     );
 
-    test(
+    test.fixme(
       'unlinks a library component from its menu',
-      { tag: '@content-libraries' },
+      { tag: '@content-libraries', annotation: MENU_GAP },
       async ({
         page,
         config,

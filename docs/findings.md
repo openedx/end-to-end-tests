@@ -107,7 +107,7 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `STUDIO-010` | `openedx/frontend-app-authoring` (Textbooks list markup, unnamed card actions on verawood) | open, no `fixme` — `list` and `button-name` baselined on the `studio-textbooks` scan only |
 | `STUDIO-011` | `openedx/frontend-app-authoring` (`verawood`: an outline rename is saved twice) | open, no `fixme` — fixed on `master`; `rename()` in `course-outline.page.ts` retries opening the next field |
 | `STUDIO-012` | `openedx/frontend-app-authoring` (TinyMCE 8 editor iframe has no title in Chromium) | open, no `fixme` — `frame-title` baselined on the `studio-schedule-details` scan only |
-| `STUDIO-013` | `openedx/openedx-platform` (`cms` unit iframe: a component's three-dot menu is intermittently clipped, its items unclickable) | open, declarative `fixme` + `knownGap` on TC-00222's menu-copy test; the paste test stages the copy through the API |
+| `STUDIO-013` | `openedx/openedx-platform` (`cms` unit iframe: Studio's generic dropdown toggle intermittently swallows clicks on a component's three-dot menu, leaving it clipped or its items dead) | **fix PR** [openedx-platform#39534](https://github.com/openedx/openedx-platform/pull/39534) open; declarative `fixme` + `knownGap` on TC-00222's menu-copy test and on every menu case in `tests/studio/unit/access-and-links.spec.ts` and `component-menu.spec.ts`; the paste test stages the copy through the API |
 | `STUDIO-014` | `openedx/frontend-app-authoring` (unit page: a component's access dialog, opened again after a save, does not show the saved restriction) | **filed** - [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407), a regression on `master`: the reopened-dialog case in `tests/studio/unit/access-and-links.spec.ts` is gated on `component-access-reopen` (undeclared on `main`); the save itself is asserted green beside it |
 | `PLAT-010`  | `openedx/edx-platform` (`content_staging` clipboard save)     | **filed** - [#39118](https://github.com/openedx/openedx-platform/issues/39118), fix PR [#39244](https://github.com/openedx/openedx-platform/pull/39244) open, no `fixme` — worked around in `copyToClipboard` (a 500 is re-issued)
 | `PLAT-011`  | `openedx/openedx-platform` (problem previews: MathJax renders an empty math element as an unlabelled `svg[role=img]`) | open, no `fixme` — the in-context Analytics scans cover only their panel; no other scan reaches a problem preview yet
@@ -596,34 +596,58 @@ Chromium: 7.9.3 gives the iframe `title="Rich Text Area"` and no `frame-title`,
 every browser, e.g. through TinyMCE's `iframe_attrs` option in the MFE's
 `editorConfig`.
 
-### `STUDIO-013` — a component's three-dot menu in the unit iframe is intermittently cut off
+### `STUDIO-013` — Studio's generic dropdown toggle swallows clicks on a component's three-dot menu in the unit iframe
 
 **Where:** the authoring MFE's unit page, whose components render in the legacy
 container view (`/container_embed/<unit>`) inside an iframe; the component
-header's "Actions" menu (`studio_xblock_wrapper.html`). Measured on the Tutor
-`main` local sandbox, 2026-11-08.
+header's "Actions" menu (`studio_xblock_wrapper.html`). First measured on the
+Tutor `main` local sandbox, 2026-11-08; mechanism confirmed on a Tutor `main`
+dev stack, 2026-12-10.
 
-**What happens:** about half the time, opening a component's three-dot menu
-leaves its items under the iframe's lower edge: Playwright reports the "Copy to
-Clipboard" item visible but its click intercepted by the header's own
-`ul.actions-list` / `div.header-actions`, and no clipboard write follows (3 of 6
-runs of TC-00222's menu-copy test; the other 3 copied normally). The probable
-mechanism, from the platform source: `container.js`'s `showXBlockActionsMenu`
-both toggles the menu and posts `toggleCourseXBlockDropdown` so the MFE grows the
-iframe to fit it. `base.js` binds its own generic `.nav-dd .nav-item` toggle at
-`domReady`, which `stopPropagation`s on open; its comment in `container.js` notes
-that the xblock menus are "not present yet during the domReady event". When the
-container has already rendered them by then, the menu `li` carries `base.js`'s
-direct handler (observed in the failing state), the click never reaches
-`showXBlockActionsMenu`, no resize message is posted, and the menu stays clipped
-inside the iframe. The Edit button, outside the menu, always works.
+**What happens:** the menu misbehaves in one of two ways, intermittently in CI
+and on every page load of the dev stack:
 
-**Coverage impact:** open. TC-00222's menu-copy test is a declarative `fixme` +
-`knownGap` (an intermittent defect can neither pass reliably nor be a
-`test.fail`); its paste test stages the copy through the content-staging API.
-Upstream ask: keep `base.js`'s generic dropdown handler off the xblock action
-menus (or have `showXBlockActionsMenu` run regardless), so opening the menu
-always resizes the iframe.
+1. Opened, it stays cut off by the iframe's lower edge: its items are visible
+   but their clicks land on the header's own `ul.actions-list` /
+   `div.header-actions` (3 of 6 runs of TC-00222's menu-copy test, 2026-11-08).
+2. Its items do nothing: Move, Manage Access, Unlink from Library, Duplicate,
+   Delete and Copy to Clipboard each receive the click, but no dialog opens and
+   nothing is written. In CI run 48405112812 (2026-12-10), the move, access and
+   unlink cases of `tests/studio/unit/` failed or were flaky on both releases;
+   on the dev stack every menu case failed.
+
+**Cause:** `base.js` binds a generic dropdown toggle, at `domReady`, directly to
+every `.nav-dd .nav-item` on the page. The component header's action list is a
+`.nav-dd`, and both the menu's own `li` and each of its items are
+`.nav-item`s. `container.js`'s comment in `showXBlockActionsMenu` assumes the
+menus are "not present yet during the domReady event", but when the container
+has already rendered them by then, they carry `base.js`'s handler too, and it
+calls `stopPropagation()` before `container.js`'s handlers (delegated from the
+view's root) can run:
+
+1. On the menu's `li`, the click on the menu button never reaches
+   `showXBlockActionsMenu`, so no `toggleCourseXBlockDropdown` is posted and the
+   MFE never grows the iframe to fit the menu.
+2. On an item's `li`, which has no submenu of its own, the toggle takes its
+   "open" branch, so the click never reaches the item's handler (such as
+   `showMoveXBlockModal`) and nothing is posted to the MFE.
+
+Unbinding those handlers in the failing state let the move case pass; a mouse
+click takes the same path, so authors are affected too. The Edit button,
+outside the menu, always works. Activating an item from the keyboard (the
+suite's earlier workaround for the clipped menu) does not help with the second
+form.
+
+**Coverage impact:** open. Fix PR
+[openedx-platform#39534](https://github.com/openedx/openedx-platform/pull/39534)
+makes `base.js`'s toggle leave XBlock action menus and items without a submenu
+alone; with it, every case below passed 3 of 3 runs on the dev stack.
+Meanwhile TC-00222's menu-copy test and every menu case in
+`tests/studio/unit/access-and-links.spec.ts` and `component-menu.spec.ts` are
+declarative `fixme` + `knownGap` (an intermittent defect can neither pass
+reliably nor be a `test.fail`); TC-00222's paste test stages the copy through
+the content-staging API, and the unit's own access restriction is still
+covered from the Info sidebar's Settings tab.
 
 ### `STUDIO-014` — a component's access dialog, opened again after a save, does not show the saved restriction
 
