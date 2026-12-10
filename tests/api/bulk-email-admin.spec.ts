@@ -100,6 +100,17 @@ test.describe('enableCourseEmail', { tag: '@unit' }, () => {
     ]);
   });
 
+  test('turns the flag on requiring authorization where it is off and requires none', async () => {
+    const { session, saves } = adminSession({ enabled: false, requireCourseEmailAuth: false });
+    await enableCourseEmail(session, config, COURSE);
+    // Copying the current row's "no authorization required" would give every
+    // course on the install e-mail.
+    expect(saves).toEqual([
+      { url: FLAG_ADD, form: { enabled: 'on', require_course_email_auth: 'on' } },
+      { url: AUTHORIZATION_ADD, form: { course_id: COURSE, email_enabled: 'on' } },
+    ]);
+  });
+
   test('turns the flag on for a course authorized while it was off', async () => {
     const { session, saves } = adminSession({ enabled: false, requireCourseEmailAuth: true }, [
       COURSE,

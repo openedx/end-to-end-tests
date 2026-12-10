@@ -407,9 +407,11 @@ export interface TestFixtures {
    */
   inContextViewer: (courseKey: string) => Promise<InContextViewer>;
   /**
-   * Turns course e-mail on for the content course only (`enableCourseEmail`,
+   * Makes sure course e-mail is on for the content course (`enableCourseEmail`,
    * through the Django admin under the admin lock), so its learners' dashboard
-   * cards offer "Email settings". Skips without an admin account.
+   * cards offer "Email settings". Only what the install's flag still lacks for
+   * that course is written: no other course gains e-mail, and an install with
+   * e-mail on for every course is left as it is. Skips without an admin account.
    */
   courseEmailEnabled: void;
   /**
