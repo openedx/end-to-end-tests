@@ -135,18 +135,26 @@ export const CHROME_SELECTORS = {
    */
   footerLegalNotice: '.text-center.x-small',
 
-  /** The shell's language menu — "English" and the other site languages. */
-  // Resolved inside the footer. Older shell builds give the trigger this id;
-  // newer ones a generated one (`:r0:`), and the footer holds no other dropdown.
-  languageMenuTrigger:
-    ':is(#language-menu-dropdown-trigger, .pgn__dropdown > button.dropdown-toggle)',
+  /**
+   * The shell's language menu toggle — "Change language: English" — in the
+   * header (desktop and narrow layouts) and the footer. Told apart from the
+   * account menu's toggle by its label: the current language's name, marked
+   * with that language's code (`<span lang="en">`). The id is generated
+   * (`:r0:`), one per instance.
+   */
+  languageMenuToggle: 'button.dropdown-toggle:has(span[lang])',
+
+  /** The toggle's label: the current language's name, its code in `lang`. */
+  languageMenuCurrent: 'span[lang]',
 } as const;
 
 /**
- * The languages a language menu offers other than the current one, scoped to
- * the menu its trigger (`triggerId`) labels — an open account menu is a
- * `.dropdown-menu` too.
+ * The languages a language menu offers, scoped to the menu its toggle
+ * (`toggleId`) labels: each item is the language's name in that language,
+ * marked with its code (`<a class="dropdown-item" lang="es-419">`), the
+ * current one `.active`. Narrowed to one language with `code`.
  */
-export function languageMenuOtherItems(triggerId: string): string {
-  return `.dropdown-menu[aria-labelledby="${triggerId}"] a.dropdown-item:not(.active):visible`;
+export function languageMenuItems(toggleId: string, code?: string): string {
+  const lang = code === undefined ? '[lang]' : `[lang="${code}"]`;
+  return `.dropdown-menu[aria-labelledby="${toggleId}"] a.dropdown-item${lang}`;
 }

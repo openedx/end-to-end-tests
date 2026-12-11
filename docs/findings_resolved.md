@@ -45,6 +45,8 @@ If one turns out to be open after all, move it back.
 | `ASPECTS-SEC-001` | `openedx/platform-plugin-aspects` (any signed-in user could get a Superset guest token) | **fixed** — [GHSA-hm6j-7x8q-5hqw](https://github.com/openedx/platform-plugin-aspects/security/advisories/GHSA-hm6j-7x8q-5hqw); TC-00552 asserts a learner is refused
 | `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **fix merged** (2026-10-14) — [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177); `fixme` on TC-00548 (the outcome is timing-dependent) stays until a stack running the fix is measured
 | `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning was a frontend app and Discussions a legacy MFE) | **fixed on Tutor `main`** (2026-12-09) — [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387) merged; `test.fail` lifted, TC-00029 and TC-00053 pass |
+| `BASE-006`  | `openedx/frontend-base` (`updateSiteLanguage` races its own two requests) | **fixed in `frontend-base`** (2026-12-11) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367) — the preference is stored before the session is switched; the runtime `fixme` on TC-00066 is lifted, and the language-menu cases assert the switch on every signed-in path |
+| `BASE-008`  | `openedx/frontend-base` (language menu names carry no `lang`) | **fixed in `frontend-base`** (2026-12-11) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367) — each name and the toggle label carry their language's code; TC-00066's language-menu cases read and pick languages by it |
 
 ---
 
@@ -949,3 +951,61 @@ from the unit sidebar") fail on all three attempts waiting for
 rendered in the shell (`discussionsSidebarDefect` in `src/steps/discussions.ts`,
 keyed to the rendered header, not to a release), so they still passed on
 `verawood` and passed unexpectedly on `main` the day the sidebar came back.
+
+### `BASE-006` — a site-language change from the shell's Account app can revert to the old language
+
+**Where:** `@openedx/frontend-base`'s `updateSiteLanguage` (2.0.0-alpha), which
+the Account app calls since it moved onto the shell on `main` (tutor-mfe
+`5dbe9c0`), with the LMS's language middleware.
+
+**What happens:** `updateSiteLanguage` sends two requests at once, both carrying
+the old language cookie:
+- `PATCH /api/user/v1/preferences/<user>` stores the new `pref-lang` and
+  answers `Set-Cookie: openedx-language-preference=<new>`;
+- `PATCH /lang_pref/update_language` sets the cookie to the new language in its
+  view, but on the way out the LMS's language middleware re-sets it from the
+  user's stored preference. If the first request has not committed yet, that is
+  still the old language.
+
+When the second response lands last, the browser keeps the old cookie, and the
+next request carrying it copies it back into `pref-lang`. The learner chose a
+language and stays on the old one. Measured in CI on `main` (run 37354172509,
+2026-10-05): the preferences PATCH answered `…=ar`, `update_language` answered
+`…=en` a moment later, and the preference read back `en`, on all three
+attempts. Other runs pass, so it is a race.
+
+**Coverage impact:** open. TC-00066's two Account Settings cases are held
+(`fixme`) where the Account page renders in the frontend-base shell, through
+`KNOWN_CHROME_DEFECTS` with the defect marked intermittent: an expected failure
+would fail the run whenever the race goes the right way. The legacy Account app
+(`verawood`) still runs them. A likely fix is to store the preference first and
+switch the session after it.
+
+**Not only Account Settings:** the header and footer language menus call the
+same `updateSiteLanguage`, so every signed-in switch in the shell raced. Measured
+locally on `main` (2026-12-11): with the two requests sent at once, the
+language-menu cases' signed-in paths reverted to the old language on about half
+of 24 attempts.
+
+**Resolution:** fixed in `frontend-base` (2026-12-11), [frontend-base#367](https://github.com/openedx/frontend-base/pull/367). `updateSiteLanguage` now
+stores the preference first and switches the session after it, so the session
+request carries the new cookie the preference's response set. The same 24
+attempts all pass. The runtime `fixme` is lifted from TC-00066's Account
+Settings cases, and the `account-language` chrome scenario removed with it.
+
+### `BASE-008` — the language menu's names carry no language
+
+**Where:** `@openedx/frontend-base`'s `LanguageMenu`, `LanguageMenuCollapsible`
+and `LanguageMenuItem` (2.0.0-alpha), in the shell's header and footer.
+
+**What happens:** each item is the language's name in that language
+("Español latinoamericano", "العربية"), but nothing marks which language the
+name is in, so a screen reader reads every name in the page's language (WCAG
+3.1.2, Language of Parts). The suite had no way to tell the items apart either
+without matching their text: the old footer step picked "the first item other
+than the active one" and learned its code from the request it caused.
+
+**Resolution:** fixed in `frontend-base` (2026-12-11), [frontend-base#367](https://github.com/openedx/frontend-base/pull/367). Each item, and the
+toggle's label, carries its language's code in `lang`. `LanguageMenuBlock`
+reads what the menu offers and shows as current from it, and picks a language
+by it.
