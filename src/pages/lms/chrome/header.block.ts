@@ -34,7 +34,10 @@ export class HeaderBlock {
   readonly menuPanel: Locator;
   readonly accountMenuToggle: Locator;
   readonly accountMenuPanel: Locator;
-  /** The shell header's language menu, in whichever layout is showing. */
+  /**
+   * The shell header's language menu dropdown, from the `sm` breakpoint up
+   * (below it, the menu panel's collapsible is not covered).
+   */
   readonly languageMenu: LanguageMenuBlock;
 
   constructor(private readonly page: Page) {
