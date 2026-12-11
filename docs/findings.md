@@ -15,7 +15,10 @@ found them opens a pull request, so a reviewer can see what the branch worked
 around and why.
 
 Nothing here is filed automatically. Findings are written up as they are
-measured, and issues are opened by hand from them.
+measured, and issues are opened by hand from them. Once a finding links to an
+upstream issue or pull request, a daily workflow watches its state and opens an
+issue in this repository when it changes; see "When an upstream issue moves" in
+[`DEVELOPER.md`](../DEVELOPER.md).
 
 This log holds the findings that are still open. A finding that is no longer
 open — fixed upstream, resolved as by design, superseded, or not reproduced —

@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(./**)",
+      "Glob",
+      "Grep",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git diff:*)",
+      "Edit(./housekeeping/out/**)",
+      "Write(./housekeeping/out/**)"
+    ],
+    "deny": [
+      "WebFetch",
+      "WebSearch",
+      "Task",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(gh:*)",
+      "Read(//proc/**)",
+      "Read(~/work/_temp/**)",
+      "Read(~/.claude/**)",
+      "Read(./.git/config)"
+    ]
+  }
+}
