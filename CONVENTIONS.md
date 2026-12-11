@@ -516,6 +516,12 @@ frontend-base conversion moves apps between frontends.
   cookie a request carries into `pref-lang`, so a language case reads the
   preference on `page.request`; a separate context holding the old cookie would
   reset it.
+- **A language is its code, never its name.** The shell's language menu marks
+  each name, and its toggle's label, with the language's `lang`
+  (`LanguageMenuBlock`), so a case picks from what the menu offers and reads
+  what it shows as current by code. A page's `<html lang>` and `dir`, the
+  language cookie, `pref-lang` and the LMS's `Content-Language` are the other
+  readings.
 
 ## Analytics (Aspects)
 

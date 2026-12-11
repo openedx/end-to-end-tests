@@ -98,8 +98,7 @@ export function offDashboardMainLinks(generation: ChromeGeneration): number {
  * What a chrome case is checking, so a known defect marks only the tests it
  * breaks (the Help link's absence, say, and not its presence).
  */
-export type ChromeScenario =
-  'no-help-link' | 'logo-consistency' | 'navigation' | 'page-language' | 'account-language';
+export type ChromeScenario = 'no-help-link' | 'logo-consistency' | 'navigation' | 'page-language';
 
 /**
  * A chrome defect the suite knows about, tied to the generation (and layout)
@@ -161,15 +160,6 @@ export const KNOWN_CHROME_DEFECTS: readonly KnownChromeDefect[] = [
       generations.some((generation) => generation !== 'shell'),
     reason:
       'BASE-004: the frontend-base shell and the legacy headers size the header and footer logos differently, so a site mixing them is inconsistent',
-  },
-  {
-    id: 'BASE-006',
-    cases: ['TC-00066'],
-    applies: ({ generations, scenario }) =>
-      scenario === 'account-language' && generations.includes('shell'),
-    reason:
-      "BASE-006: frontend-base's updateSiteLanguage stores the preference and switches the session in parallel, and the session call's response can set the language cookie back to the old language",
-    intermittent: true,
   },
   {
     id: 'FP-001',
@@ -266,10 +256,25 @@ export async function horizontalOverflow(page: Page): Promise<number> {
 }
 
 /**
+ * The direction a language is written in, from the Unicode (CLDR) data the
+ * runtime carries — the reading a page's `<html dir>` should agree with.
+ */
+export function languageDirection(code: string): 'ltr' | 'rtl' {
+  const locale = new Intl.Locale(code) as Intl.Locale & {
+    getTextInfo?: () => { direction: 'ltr' | 'rtl' };
+    textInfo?: { direction: 'ltr' | 'rtl' };
+  };
+  return (locale.getTextInfo?.() ?? locale.textInfo)?.direction ?? 'ltr';
+}
+
+/**
  * The first of the languages a page offers that differs from `current` and
  * that the LMS can serve (see `lmsServesLanguage`) — the one a language switch
- * can be proven on from the LMS's side. The probe runs on a fresh, cookie-free
- * context so it cannot touch the signed-in learner's preference.
+ * can be proven on from the LMS's side. With `preferRightToLeft`, a
+ * right-to-left language is taken over any other, so the switch shows on the
+ * page's direction too wherever the site offers one. The probe runs on a
+ * fresh, cookie-free context so it cannot touch the signed-in learner's
+ * preference.
  */
 export async function switchableLanguage(
   apiRequest: APIRequest,
@@ -277,11 +282,18 @@ export async function switchableLanguage(
   cookieName: string,
   current: string,
   offered: readonly string[],
+  { preferRightToLeft = false }: { readonly preferRightToLeft?: boolean } = {},
 ): Promise<string | undefined> {
   const primary = (code: string) => code.split(/[-_]/)[0]!.toLowerCase();
+  const candidates = preferRightToLeft
+    ? [
+        ...offered.filter((code) => languageDirection(code) === 'rtl'),
+        ...offered.filter((code) => languageDirection(code) === 'ltr'),
+      ]
+    : offered;
   const anonymous = await newCleanRequestContext(apiRequest);
   try {
-    for (const code of offered) {
+    for (const code of candidates) {
       if (primary(code) === primary(current)) continue;
       if (await lmsServesLanguage(anonymous, config, code, cookieName)) return code;
     }

@@ -125,6 +125,7 @@ export {
   expectedUserMenu,
   horizontalOverflow,
   knownChromeDefects,
+  languageDirection,
   linkTargets,
   offDashboardMainLinks,
   partitionSiteLinks,
