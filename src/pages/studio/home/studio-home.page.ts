@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { errors, type Locator, type Page, type Request } from '@playwright/test';
 
 import {
   LIBRARY_SELECTORS,
@@ -71,7 +71,7 @@ export class StudioHomePage {
   }
 
   /**
-   * {@link goto}, then waits for the network to go quiet. Studio Home loads its
+   * {@link goto}, then waits for the course list to settle. Studio Home loads its
    * course list more than once as it mounts (measured on `main`: two loads per
    * mount, doubled by a development build's strict mode), and an answer that
    * lands late replaces whatever list a test asked for after it. For a spec
@@ -79,8 +79,42 @@ export class StudioHomePage {
    * for.
    */
   async gotoSettled(): Promise<void> {
-    await this.goto();
-    await this.page.waitForLoadState('networkidle');
+    await this.settleCourseList(() => this.goto());
+  }
+
+  /**
+   * Runs `action`, then waits for the course list to stop reloading: every
+   * list request it saw has answered and no new one starts for a second.
+   * Scoped to the list's own requests (unlike `networkidle`), so anything else
+   * Studio Home may poll cannot hold it open.
+   */
+  private async settleCourseList(action: () => Promise<unknown>): Promise<void> {
+    const isList = (r: Request) => r.url().includes('/home/courses');
+    const pending = new Set<Request>();
+    const track = (r: Request) => {
+      if (isList(r)) pending.add(r);
+    };
+    this.page.on('request', track);
+    try {
+      await action();
+      const deadline = Date.now() + TIMEOUTS.navigation;
+      while (Date.now() < deadline) {
+        for (const request of [...pending]) {
+          await request.response();
+          pending.delete(request);
+        }
+        const next = await this.page
+          .waitForRequest(isList, { timeout: 1_000 })
+          .catch((error: unknown) => {
+            if (!(error instanceof errors.TimeoutError)) throw error;
+            return undefined;
+          });
+        if (next === undefined && pending.size === 0) return;
+      }
+      throw new Error('Studio Home kept reloading its course list.');
+    } finally {
+      this.page.off('request', track);
+    }
   }
 
   /** The list card for one course, anchored by the key in its name link. */
@@ -253,10 +287,11 @@ export class StudioHomePage {
    * the cards, and with them a card menu a test opened meanwhile.
    */
   async cancelRerun(): Promise<void> {
-    await this.page.locator(STUDIO_HOME_SELECTORS.rerunCancelButton).click();
-    await this.page.waitForURL((u) => u.pathname.endsWith('/home'));
-    await this.header.waitFor();
-    await this.page.waitForLoadState('networkidle');
+    await this.settleCourseList(async () => {
+      await this.page.locator(STUDIO_HOME_SELECTORS.rerunCancelButton).click();
+      await this.page.waitForURL((u) => u.pathname.endsWith('/home'));
+      await this.header.waitFor();
+    });
   }
 
   /** Opens the course-creator panel if it is collapsed (it starts collapsed). */

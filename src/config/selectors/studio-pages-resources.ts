@@ -117,6 +117,7 @@ export const STUDIO_PAGES_RESOURCES_SELECTORS = {
    * the notice asking for that permission in their place. Saved with
    * `modalSaveButton`. Measured on Tutor `main` (2026-12-03).
    */
+  liveDialog: '[role="dialog"]',
   liveProviderBox: (providerId: string): string =>
     `[role="dialog"] .pgn__selectable_box:has(input[name="provider"][value="${providerId}"])`,
   liveProviderBoxes: '[role="dialog"] .pgn__selectable_box:has(input[name="provider"])',

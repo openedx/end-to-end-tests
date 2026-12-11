@@ -53,7 +53,7 @@ test.describe(
           `E2E comp-access ${test.info().testId.slice(-6)}`,
         );
         const groupA = groups.groups[0]!;
-        const menu = new UnitComponentMenu(page, config);
+        const menu = new UnitComponentMenu(page);
         await studioUnitPage.goto(unit.usageKey);
 
         await menu.openAccess(component);
@@ -86,7 +86,7 @@ test.describe(
           `E2E comp-access2 ${test.info().testId.slice(-6)}`,
         );
         const [groupA, groupB] = groups.groups;
-        const menu = new UnitComponentMenu(page, config);
+        const menu = new UnitComponentMenu(page);
         await studioUnitPage.goto(unit.usageKey);
         await expect(studioUnitPage.header).toHaveText(unit.displayName);
 
@@ -174,7 +174,7 @@ test.describe(
           )?.upstream_link?.upstream_ref ?? null;
         expect(await link()).toBe(text.id);
 
-        const menu = new UnitComponentMenu(page, config);
+        const menu = new UnitComponentMenu(page);
         await studioUnitPage.goto(unit.usageKey);
         const unlinked = await menu.unlink(imported.locator);
         expect(unlinked.ok()).toBe(true);

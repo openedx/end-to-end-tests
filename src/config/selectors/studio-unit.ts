@@ -125,6 +125,7 @@ export const STUDIO_UNIT_PAGE_SELECTORS = {
    * component?") or Unlink: its primary action is the Paragon danger / primary
    * button in the footer.
    */
+  confirmDialog: '[role="dialog"]:has(.pgn__modal-footer button:is(.btn-danger, .btn-primary))',
   confirmDialogAction: '[role="dialog"] .pgn__modal-footer button:is(.btn-danger, .btn-primary)',
   /**
    * The success alert after a component is moved ("Success! … has been moved."),

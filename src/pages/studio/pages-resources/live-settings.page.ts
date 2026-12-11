@@ -31,7 +31,7 @@ export class LiveSettingsPage {
     private readonly config: AppConfig,
   ) {
     this.enableToggle = page.locator(S.enableToggle('live'));
-    this.dialog = page.locator('[role="dialog"]');
+    this.dialog = page.locator(S.liveDialog);
     this.providerBoxes = page.locator(S.liveProviderBoxes);
     this.selectedProvider = page.locator(S.liveSelectedProviderBox);
     this.requestPiiNotice = page.locator(S.liveRequestPiiNotice);

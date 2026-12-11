@@ -6,12 +6,7 @@ import {
   type Response,
 } from '@playwright/test';
 
-import {
-  STUDIO_SIDEBAR_SELECTORS,
-  STUDIO_UNIT_PAGE_SELECTORS,
-  TIMEOUTS,
-  type AppConfig,
-} from '../../config';
+import { STUDIO_SIDEBAR_SELECTORS, STUDIO_UNIT_PAGE_SELECTORS, TIMEOUTS } from '../../config';
 import { ApiError, CLIPBOARD_PATH, XBLOCK_PATH } from '../../api';
 import { waitForWrite } from './wait-for-write';
 
@@ -36,11 +31,7 @@ export class UnitComponentMenu {
   private readonly s = STUDIO_UNIT_PAGE_SELECTORS;
   private readonly frame: FrameLocator;
 
-  constructor(
-    private readonly page: Page,
-    config: AppConfig,
-  ) {
-    void config;
+  constructor(private readonly page: Page) {
     this.frame = page.frameLocator(this.s.componentIframe);
   }
 
@@ -150,7 +141,10 @@ export class UnitComponentMenu {
       }
     };
     const enabled = this.page.locator(`${sidebar.moveDialogConfirm}:not([disabled])`);
-    await drill().catch(() => drill());
+    await drill().catch((error: unknown) => {
+      if (!(error instanceof errors.TimeoutError)) throw error;
+      return drill();
+    });
     await enabled.waitFor({ timeout: TIMEOUTS.optionalOverlay }).catch(async (error: unknown) => {
       if (!(error instanceof errors.TimeoutError)) throw error;
       await drill();
@@ -253,8 +247,6 @@ export class UnitComponentMenu {
 
   /** The MFE's confirmation dialog a Delete or Unlink opens. */
   get confirmDialog(): Locator {
-    return this.page.locator('[role="dialog"]').filter({
-      has: this.page.locator(this.s.confirmDialogAction),
-    });
+    return this.page.locator(this.s.confirmDialog);
   }
 }

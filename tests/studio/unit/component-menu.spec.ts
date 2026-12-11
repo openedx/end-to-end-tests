@@ -62,7 +62,7 @@ test.describe(
             displayName: `${label} second`,
           }),
         ];
-        const menu = new UnitComponentMenu(page, config);
+        const menu = new UnitComponentMenu(page);
         await studioUnitPage.goto(unit.usageKey);
 
         // The copy lands between the original and the next component.
@@ -99,7 +99,7 @@ test.describe(
           from: (await childKeys(page.request, config, from!.usageKey)).includes(moved.usageKey),
           to: (await childKeys(page.request, config, to!.usageKey)).includes(moved.usageKey),
         });
-        const menu = new UnitComponentMenu(page, config);
+        const menu = new UnitComponentMenu(page);
         await studioUnitPage.goto(from!.usageKey);
 
         // Moved: the dialog closes, the page says so, and the component is gone
@@ -151,7 +151,7 @@ test.describe(
         );
         const [source, target] = section.units;
         const copied = source!.blocks[0]!;
-        const menu = new UnitComponentMenu(page, config);
+        const menu = new UnitComponentMenu(page);
         await studioUnitPage.goto(source!.usageKey);
 
         const staged = await menu.copy(copied.usageKey);
