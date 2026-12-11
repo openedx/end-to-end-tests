@@ -150,7 +150,12 @@ export const ADMIN_CONSOLE_SELECTORS = {
   // --- the remove-role confirmation and its toast -------------------------------------------
 
   confirmDialog: '[role="dialog"]',
-  confirmDialogCancel: '[role="dialog"] .pgn__modal-close-button',
+  /**
+   * The footer's Cancel. Paragon puts `.pgn__modal-close-button` on every
+   * `ModalDialog.CloseButton`, and on `main` the dialog also has a header
+   * close icon carrying it, so the footer is what tells the two apart.
+   */
+  confirmDialogCancel: '[role="dialog"] .pgn__modal-footer .pgn__modal-close-button',
   confirmDialogConfirm: '[role="dialog"] .pgn__stateful-btn',
   /**
    * Paragon's toast. The console shows one for a success (which auto-hides
