@@ -604,6 +604,68 @@ export class StudioCourseOutlinePage {
   }
 
   /**
+   * The add buttons for one level of content ("New …", then "Use … from
+   * library" where v2 libraries are on): `section` takes the course's own,
+   * `subsection` a section card's own and `unit` a subsection card's own —
+   * never a nested card's.
+   */
+  ownAddButtons(level: OutlineLevel, parentCard?: Locator): Locator {
+    const s = STUDIO_OUTLINE_PAGE_SELECTORS;
+    if (level === 'section') return this.page.locator(s.courseAddChildButtons);
+    const card = this.requireParent(level, parentCard);
+    return card.locator(
+      level === 'subsection' ? s.sectionOwnAddChildButtons : s.subsectionOwnAddChildButtons,
+    );
+  }
+
+  /** The "Adding a new …" placeholder in the same container as {@link ownAddButtons}. */
+  ownAddPlaceholder(level: OutlineLevel, parentCard?: Locator): Locator {
+    const s = STUDIO_OUTLINE_PAGE_SELECTORS;
+    if (level === 'section') return this.page.locator(s.courseAddPlaceholder);
+    const card = this.requireParent(level, parentCard);
+    return card.locator(
+      level === 'subsection' ? s.sectionOwnAddPlaceholder : s.subsectionOwnAddPlaceholder,
+    );
+  }
+
+  /** Every "Adding a new …" placeholder on the outline. */
+  get addPlaceholders(): Locator {
+    return this.page.locator(STUDIO_OUTLINE_PAGE_SELECTORS.addPlaceholder);
+  }
+
+  private requireParent(level: OutlineLevel, parentCard: Locator | undefined): Locator {
+    if (parentCard === undefined) {
+      throw new Error(`Adding a ${level} needs the card it goes in.`);
+    }
+    return parentCard;
+  }
+
+  /**
+   * Clicks one level's "Use … from library" (the second of
+   * {@link ownAddButtons}, expanding the parent card first) and waits for the
+   * surface it opens: the Add sidebar's Add Existing pane (`'sidebar'`) or the
+   * modal library picker (`'dialog'`, an outline without the sidebar).
+   */
+  async openUseLibraryContent(
+    level: OutlineLevel,
+    parentCard?: Locator,
+  ): Promise<'dialog' | 'sidebar'> {
+    if (level !== 'section') {
+      await this.expand(
+        this.requireParent(level, parentCard),
+        level === 'unit' ? 'subsection' : 'section',
+      );
+    }
+    const button = this.ownAddButtons(level, parentCard).nth(1);
+    await button.waitFor({ state: 'visible', timeout: TIMEOUTS.navigation });
+    await button.click();
+    const dialog = this.page.locator(LIBRARY_PICKER_SELECTORS.modal);
+    const pane = this.page.locator(STUDIO_SIDEBAR_SELECTORS.addExistingPane);
+    await dialog.or(pane).first().waitFor({ timeout: TIMEOUTS.navigation });
+    return (await dialog.count()) > 0 ? 'dialog' : 'sidebar';
+  }
+
+  /**
    * Copies a unit to the clipboard through its outline 3-dot menu's "Copy to
    * clipboard" item, waiting for the content-staging write. The item is the unit
    * menu's only entry with no test id (so it is anchored as such).

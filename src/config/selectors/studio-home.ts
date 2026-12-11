@@ -137,4 +137,44 @@ export const STUDIO_HOME_SELECTORS = {
 
   /** Empty-list card action "Create your first course". */
   createFirstCourseButton: '[data-testid="contact-admin-create-course"]',
+
+  /**
+   * The course list's Paragon pagination (shown only with more than one page),
+   * scoped to the Courses tab (the one holding `pagination-info`; the Libraries
+   * tab reuses the container class). Its last item is "Next", its highlighted
+   * item (`li.active`) the page on show, whose label is the page number.
+   * Measured on Tutor `main` (2026-12-03).
+   */
+  coursesPaginationNext:
+    '.courses-tab-container:has([data-testid="pagination-info"]) ul.pagination > li:last-child > button',
+  coursesPaginationActive:
+    '.courses-tab-container:has([data-testid="pagination-info"]) ul.pagination > li.page-item.active > button',
+
+  /**
+   * A field of the create / re-run course form flagged invalid ("Required",
+   * "Please do not use any spaces or special characters in this field."): the
+   * control carries Bootstrap's `is-invalid` and the group shows a
+   * `.feedback-error` message. By the control's `name`.
+   */
+  courseFormInvalidField: (name: 'displayName' | 'org' | 'number' | 'run') =>
+    `.create-or-rerun-course-form input[name="${name}"].is-invalid`,
+  courseFormFieldError: (name: 'displayName' | 'org' | 'number' | 'run') =>
+    `.create-or-rerun-course-form .form-group-custom:has(input[name="${name}"]) .feedback-error`,
+  /**
+   * The form's error banner (Studio's refusal, e.g. "There is already a course
+   * defined with the same organization and course number. Please change at least
+   * one field to be unique.", or the total-length rule): a danger alert above
+   * the fields.
+   */
+  courseFormErrorBanner: '.create-or-rerun-course-form .alert-danger',
+
+  /** The Libraries tab's own search field ("Search libraries"), in the open tab pane. */
+  librariesSearchInput: '.tab-pane.active input[name="searchfield-input"]',
+
+  /** The re-run page's fields, prefilled from the source course (the run starts empty). */
+  rerunField: (name: 'displayName' | 'org' | 'number' | 'run') => `form input[name="${name}"]`,
+  /** The re-run page's org dropdown, where the session may not create organizations. */
+  rerunOrgDropdownToggle: 'form #org-dropdown',
+  /** The re-run form's "Cancel" (back to Studio Home, inside the app). */
+  rerunCancelButton: '.create-or-rerun-course-form button.btn-outline-primary',
 } as const;

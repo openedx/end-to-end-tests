@@ -37,6 +37,8 @@ import { StudioGradingPage } from '../pages/studio/settings/grading.page';
 import { StudioGroupConfigurationsPage } from '../pages/studio/settings/group-configurations.page';
 import { StudioScheduleDetailsPage } from '../pages/studio/settings/schedule-details.page';
 import { StudioPagesResourcesPage } from '../pages/studio/pages-resources/pages-resources.page';
+import { DiscussionSettingsPage } from '../pages/studio/pages-resources/discussion-settings.page';
+import { LiveSettingsPage } from '../pages/studio/pages-resources/live-settings.page';
 import { StudioCustomPagesPage } from '../pages/studio/custom-pages/custom-pages.page';
 import { AuthoringSidebar } from '../pages/studio/sidebar/authoring-sidebar.page';
 import { TagDrawer } from '../pages/studio/sidebar/tag-drawer.page';
@@ -711,6 +713,10 @@ export interface TestFixtures {
   checklistsPage: StudioChecklistsPage;
   /** Pages & Resources page object (authoring MFE). */
   pagesResourcesPage: StudioPagesResourcesPage;
+  /** Pages & Resources: the Discussion app's "Configure discussions" dialog. */
+  discussionSettingsPage: DiscussionSettingsPage;
+  /** Pages & Resources: the Live app's "Configure Live" dialog. */
+  liveSettingsPage: LiveSettingsPage;
   /** Custom Pages page object (authoring MFE). */
   customPagesPage: StudioCustomPagesPage;
   /**
@@ -3734,6 +3740,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   checklistsPage: pageObjectFixture(StudioChecklistsPage),
 
   pagesResourcesPage: pageObjectFixture(StudioPagesResourcesPage),
+  discussionSettingsPage: pageObjectFixture(DiscussionSettingsPage),
+  liveSettingsPage: pageObjectFixture(LiveSettingsPage),
 
   customPagesPage: pageObjectFixture(StudioCustomPagesPage),
 

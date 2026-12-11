@@ -122,6 +122,31 @@ export const STUDIO_FILES_SELECTORS = {
   infoUsageLink: '.pgn__modal .pgn__modal-body a[href*="/container/"]',
   /** The Info modal's close button. */
   infoCloseButton: '.pgn__modal .pgn__modal-close-button',
+
+  /**
+   * The table's pager, shown once the files take more than one page (the table
+   * shows 50 a page): its last item is the "Next" button. Measured on Tutor
+   * `main` (2026-12-03).
+   */
+  pager: '.files-table .pagination',
+  pagerNextButton: '.files-table .pagination li.page-item:last-child button',
+
+  /**
+   * "Overwrite files?": the dialog an upload opens when a file of the same name
+   * is already in the course, listing those names (the test's own data, which
+   * is how a spec finds it), with "Cancel" (its close button) and "Overwrite"
+   * (primary). Measured on Tutor `main` (2026-12-03).
+   */
+  overwriteDialog: '[role="dialog"]',
+  overwriteCancelButton: '.pgn__modal-footer button.pgn__modal-close-button',
+  overwriteConfirmButton: '.pgn__modal-footer button.btn-primary',
+
+  /**
+   * An item of the course header's open menu (`STUDIO_SHELL_SELECTORS`'s
+   * "Content" menu leads to Files and to Pages & Resources): an in-app link (no
+   * page load), by the end of its `href`.
+   */
+  headerMenuLink: (pathEnd: string): string => `.dropdown-menu.show a[href$="${pathEnd}"]`,
 } as const;
 
 /** List-row cell positions (see `rowCell`). */

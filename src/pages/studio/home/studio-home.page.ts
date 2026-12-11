@@ -1,6 +1,11 @@
-import type { Locator, Page } from '@playwright/test';
+import { errors, type Locator, type Page, type Request } from '@playwright/test';
 
-import { LIBRARY_SELECTORS, STUDIO_HOME_SELECTORS, type AppConfig } from '../../../config';
+import {
+  LIBRARY_SELECTORS,
+  STUDIO_HOME_SELECTORS,
+  TIMEOUTS,
+  type AppConfig,
+} from '../../../config';
 import { studioOrigin } from '../../../api';
 import { waitForWrite } from '../wait-for-write';
 
@@ -65,6 +70,53 @@ export class StudioHomePage {
     await this.header.waitFor();
   }
 
+  /**
+   * {@link goto}, then waits for the course list to settle. Studio Home loads its
+   * course list more than once as it mounts (measured on `main`: two loads per
+   * mount, doubled by a development build's strict mode), and an answer that
+   * lands late replaces whatever list a test asked for after it. For a spec
+   * that drives the list itself (paging) and needs it to stay the one it asked
+   * for.
+   */
+  async gotoSettled(): Promise<void> {
+    await this.settleCourseList(() => this.goto());
+  }
+
+  /**
+   * Runs `action`, then waits for the course list to stop reloading: every
+   * list request it saw has answered and no new one starts for a second.
+   * Scoped to the list's own requests (unlike `networkidle`), so anything else
+   * Studio Home may poll cannot hold it open.
+   */
+  private async settleCourseList(action: () => Promise<unknown>): Promise<void> {
+    const isList = (r: Request) => r.url().includes('/home/courses');
+    const pending = new Set<Request>();
+    const track = (r: Request) => {
+      if (isList(r)) pending.add(r);
+    };
+    this.page.on('request', track);
+    try {
+      await action();
+      const deadline = Date.now() + TIMEOUTS.navigation;
+      while (Date.now() < deadline) {
+        for (const request of [...pending]) {
+          await request.response();
+          pending.delete(request);
+        }
+        const next = await this.page
+          .waitForRequest(isList, { timeout: 1_000 })
+          .catch((error: unknown) => {
+            if (!(error instanceof errors.TimeoutError)) throw error;
+            return undefined;
+          });
+        if (next === undefined && pending.size === 0) return;
+      }
+      throw new Error('Studio Home kept reloading its course list.');
+    } finally {
+      this.page.off('request', track);
+    }
+  }
+
   /** The list card for one course, anchored by the key in its name link. */
   courseCard(courseKey: string): Locator {
     return this.courseCards.filter({
@@ -87,6 +139,22 @@ export class StudioHomePage {
   /** Opens the Libraries (v2) tab. */
   async openLibrariesTab(): Promise<void> {
     await this.page.locator(LIBRARY_SELECTORS.homeLibrariesTab).click();
+  }
+
+  /**
+   * Searches the Libraries tab's list (its own search field, in the open tab)
+   * and waits for the v2 library list request it triggers.
+   */
+  async searchLibraries(term: string): Promise<void> {
+    await waitForWrite(
+      this.page,
+      {
+        predicate: (r) =>
+          r.url().includes('/api/libraries/v2/') &&
+          new URL(r.url()).searchParams.get('text_search') === term,
+      },
+      () => this.page.locator(STUDIO_HOME_SELECTORS.librariesSearchInput).fill(term),
+    );
   }
 
   /** A v2 library's title link on the Libraries tab, by key. */
@@ -167,6 +235,65 @@ export class StudioHomePage {
     return { status: response.status(), body: await response.text() };
   }
 
+  /** A create / re-run form control flagged invalid, by its `name`. */
+  invalidField(name: 'displayName' | 'org' | 'number' | 'run'): Locator {
+    return this.page.locator(STUDIO_HOME_SELECTORS.courseFormInvalidField(name));
+  }
+
+  /** The validation message under a create / re-run form field, by the field's `name`. */
+  fieldError(name: 'displayName' | 'org' | 'number' | 'run'): Locator {
+    return this.page.locator(STUDIO_HOME_SELECTORS.courseFormFieldError(name));
+  }
+
+  /** The create / re-run form's error banner (Studio's refusal, or the total-length rule). */
+  get formErrorBanner(): Locator {
+    return this.page.locator(STUDIO_HOME_SELECTORS.courseFormErrorBanner);
+  }
+
+  /**
+   * Opens a course's re-run page from its card menu ("Re-run course", global
+   * staff only) — an in-app route — and waits for the form.
+   */
+  async openRerunForm(courseKey: string): Promise<void> {
+    // A list load that lands after the menu opened redraws the cards and takes
+    // the open menu with it, so the menu is opened again when that happens.
+    const link = this.page.locator(STUDIO_HOME_SELECTORS.cardRerunLink);
+    for (let attempt = 0; ; attempt += 1) {
+      await this.openCardMenu(courseKey);
+      const clicked = await link
+        .click({ timeout: TIMEOUTS.optionalOverlay })
+        .then(() => true)
+        .catch(() => false);
+      if (clicked) break;
+      if (attempt === 2) throw new Error(`The re-run link of ${courseKey} kept disappearing.`);
+    }
+    await this.page.waitForURL((u) => u.pathname.includes(`/course_rerun/${courseKey}`));
+    await this.rerunField('run').waitFor();
+  }
+
+  /** A field of the re-run form, by its `name`. */
+  rerunField(name: 'displayName' | 'org' | 'number' | 'run'): Locator {
+    return this.page.locator(STUDIO_HOME_SELECTORS.rerunField(name));
+  }
+
+  /** The re-run form's org dropdown toggle (shown where the session may not create organizations). */
+  get rerunOrgDropdownToggle(): Locator {
+    return this.page.locator(STUDIO_HOME_SELECTORS.rerunOrgDropdownToggle);
+  }
+
+  /**
+   * The re-run form's "Cancel": the MFE goes back to Studio Home without a page
+   * load. Settled like {@link gotoSettled}: a list load that lands late redraws
+   * the cards, and with them a card menu a test opened meanwhile.
+   */
+  async cancelRerun(): Promise<void> {
+    await this.settleCourseList(async () => {
+      await this.page.locator(STUDIO_HOME_SELECTORS.rerunCancelButton).click();
+      await this.page.waitForURL((u) => u.pathname.endsWith('/home'));
+      await this.header.waitFor();
+    });
+  }
+
   /** Opens the course-creator panel if it is collapsed (it starts collapsed). */
   async expandCreatorStatusPanel(): Promise<void> {
     const toggle = this.page.locator(STUDIO_HOME_SELECTORS.creatorStatusPanelToggle);
@@ -189,9 +316,13 @@ export class StudioHomePage {
     return { status: response.status() };
   }
 
-  /** Searches the course list and waits for the list request it triggers. */
-  async search(term: string): Promise<void> {
-    await waitForWrite(
+  /**
+   * Searches the course list and waits for the list request it triggers.
+   * Returns that request's query (the page, search, order and filter it asked
+   * the platform for).
+   */
+  async search(term: string): Promise<URLSearchParams> {
+    const response = await waitForWrite(
       this.page,
       {
         predicate: (r) =>
@@ -199,6 +330,28 @@ export class StudioHomePage {
       },
       () => this.searchInput.fill(term),
     );
+    return new URL(response.url()).searchParams;
+  }
+
+  /**
+   * Clicks the pagination's "Next" and waits for the list request it triggers;
+   * returns that request's query.
+   */
+  async nextPage(): Promise<URLSearchParams> {
+    // The request the click sends, not merely the next list response: Studio
+    // Home loads its list more than once as it mounts, and a late answer to one
+    // of those loads must not be taken for this one.
+    const [request] = await Promise.all([
+      this.page.waitForRequest((r) => r.url().includes('/home/courses')),
+      this.page.locator(STUDIO_HOME_SELECTORS.coursesPaginationNext).click(),
+    ]);
+    await request.response();
+    return new URL(request.url()).searchParams;
+  }
+
+  /** The highlighted page button of the course list's pagination; its label is the page number. */
+  get activePageButton(): Locator {
+    return this.page.locator(STUDIO_HOME_SELECTORS.coursesPaginationActive);
   }
 
   /** The course keys of the rendered cards, in display order. */
@@ -209,20 +362,28 @@ export class StudioHomePage {
     return hrefs.map((href) => href.match(/course-v1:[^/?#]+/)?.[0] ?? '').filter(Boolean);
   }
 
-  /** Sorts the list through the order menu and waits for the reloaded page. */
-  async sortBy(kind: 'az' | 'za' | 'newest' | 'oldest'): Promise<void> {
+  /**
+   * Sorts the list through the order menu and waits for the reloaded page;
+   * returns the list request's query.
+   */
+  async sortBy(kind: 'az' | 'za' | 'newest' | 'oldest'): Promise<URLSearchParams> {
     await this.page.locator(STUDIO_HOME_SELECTORS.courseOrderMenu).click();
-    await waitForWrite(this.page, { urlIncludes: '/home/courses' }, () =>
+    const response = await waitForWrite(this.page, { urlIncludes: '/home/courses' }, () =>
       this.page.locator(STUDIO_HOME_SELECTORS.courseOrderItem(kind)).click(),
     );
+    return new URL(response.url()).searchParams;
   }
 
-  /** Filters the list through the type menu and waits for the reloaded page. */
-  async filterBy(kind: 'all' | 'active' | 'archived'): Promise<void> {
+  /**
+   * Filters the list through the type menu and waits for the reloaded page;
+   * returns the list request's query.
+   */
+  async filterBy(kind: 'all' | 'active' | 'archived'): Promise<URLSearchParams> {
     await this.page.locator(STUDIO_HOME_SELECTORS.courseTypeMenu).click();
-    await waitForWrite(this.page, { urlIncludes: '/home/courses' }, () =>
+    const response = await waitForWrite(this.page, { urlIncludes: '/home/courses' }, () =>
       this.page.locator(STUDIO_HOME_SELECTORS.courseTypeItem(kind)).click(),
     );
+    return new URL(response.url()).searchParams;
   }
 
   /** The "no courses with the current filters" notice. */

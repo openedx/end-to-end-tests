@@ -45,6 +45,7 @@ If one turns out to be open after all, move it back.
 | `ASPECTS-SEC-001` | `openedx/platform-plugin-aspects` (any signed-in user could get a Superset guest token) | **fixed** — [GHSA-hm6j-7x8q-5hqw](https://github.com/openedx/platform-plugin-aspects/security/advisories/GHSA-hm6j-7x8q-5hqw); TC-00552 asserts a learner is refused
 | `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **fix merged** (2026-10-14) — [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177); `fixme` on TC-00548 (the outcome is timing-dependent) stays until a stack running the fix is measured
 | `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning was a frontend app and Discussions a legacy MFE) | **fixed on Tutor `main`** (2026-12-09) — [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387) merged; `test.fail` lifted, TC-00029 and TC-00053 pass |
+| `AUTH-008`  | `openedx/frontend-app-authoring` (Live dialog renders an empty form when its configuration read fails) | **fixed on `master`** (2026-12-09) - [frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400) merged; the error case in `tests/studio/pages-resources/live-settings.spec.ts` is gated on `live-settings-load-error`, declared for `main` only
 
 ---
 
@@ -949,3 +950,26 @@ from the unit sidebar") fail on all three attempts waiting for
 rendered in the shell (`discussionsSidebarDefect` in `src/steps/discussions.ts`,
 keyed to the rendered header, not to a release), so they still passed on
 `verawood` and passed unexpectedly on `main` the day the sidebar came back.
+
+### `AUTH-008` — the Live dialog shows an empty form when its configuration cannot be read
+
+**Where:** Pages & Resources → Live (`…/pages-and-resources/live/settings`),
+authoring MFE `master` (2026-12-03).
+
+**What happens:** when `GET /api/course_live/course/<key>/` fails with a server
+error, the dialog ignores the failure and renders the provider boxes and an
+empty form. Saving it would write empty values over the course's configuration.
+(A 403 does the same.)
+
+**Expected:** the connection-error alert in place of the form, as the other
+app dialogs do.
+
+**Coverage impact:** the error case in `live-settings.spec.ts`, which
+intercepts that one read under ADR-0003, is gated on the
+`live-settings-load-error` capability, declared for `main` only, so `verawood`
+skips it.
+
+**Status (2026-12-09):** fixed on `master`.
+[frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400)
+(the Redux removal passes the read's error state to the dialog) merged
+2026-12-09. The case passed against that branch on a local stack the same day.
