@@ -1,6 +1,7 @@
 import { errors, type Locator, type Page } from '@playwright/test';
 
 import { CHROME_SELECTORS, TIMEOUTS } from '../../../config';
+import { LanguageMenuBlock } from './language-menu.block';
 
 /**
  * Which frontend rendered a page's chrome — see `CHROME_SELECTORS`. Detected
@@ -33,6 +34,11 @@ export class HeaderBlock {
   readonly menuPanel: Locator;
   readonly accountMenuToggle: Locator;
   readonly accountMenuPanel: Locator;
+  /**
+   * The shell header's language menu dropdown, from the `sm` breakpoint up
+   * (below it, the menu panel's collapsible is not covered).
+   */
+  readonly languageMenu: LanguageMenuBlock;
 
   constructor(private readonly page: Page) {
     this.root = page.locator(CHROME_SELECTORS.header).first();
@@ -51,6 +57,7 @@ export class HeaderBlock {
     this.menuPanel = page.locator(CHROME_SELECTORS.headerMenuPanel);
     this.accountMenuToggle = page.locator(CHROME_SELECTORS.headerAccountMenuToggle).first();
     this.accountMenuPanel = page.locator(CHROME_SELECTORS.headerAccountMenuPanel);
+    this.languageMenu = new LanguageMenuBlock(page, this.root);
   }
 
   /**

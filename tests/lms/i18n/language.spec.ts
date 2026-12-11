@@ -1,7 +1,6 @@
 import { expect, test } from '../../../src/fixtures';
-import { fetchPreferences } from '../../../src/api';
 import { testId } from '../../../src/reporting';
-import { switchableLanguage } from '../../../src/steps';
+import { storedLanguagePreference, switchableLanguage } from '../../../src/steps';
 
 /**
  * Switching the site language (TC-00066). The platform stores the choice as
@@ -12,15 +11,15 @@ import { switchableLanguage } from '../../../src/steps';
  * no translation for (the frontend-base Account app offers its whole bundle).
  *
  * Account Settings' Site language is on every release; the frontend-base
- * shell's own language menu is only in the shell (`@frontend-base`). Every
+ * shell's own language menu is covered in `language-menu.spec.ts`. Every
  * page served afterwards should declare the language in `<html lang>` (WCAG
  * 3.1.1); pages rendered by frontend-platform MFEs do not (`FP-001`), and
  * `chromeCase` marks that test an expected failure wherever one is read.
  *
- * Readings go through the **browser's** request context (`page.request`): the
- * LMS copies the language cookie a request carries into `pref-lang`, so a
- * separate context still holding the old cookie would reset the preference it
- * reads.
+ * The LMS copies the language cookie a signed-in request carries into
+ * `pref-lang`, so the stored preference is read with the browser's session and
+ * no language cookie (`storedLanguagePreference`); other readings go through
+ * the browser's own request context (`page.request`).
  */
 test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () => {
   test(
@@ -33,17 +32,11 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
       accountSettingsPage,
       dashboardPage,
       chromeCase,
-      courseLearner,
+      signedInLearner,
     }) => {
-      const { username } = courseLearner.identity;
+      const { username } = signedInLearner.identity;
       await accountSettingsPage.goto();
-      const { chrome, generation } = await chromeCase.read();
-      // BASE-006: on the shell's Account app the switch races and is held.
-      chromeCase.expectKnownDefects({
-        generations: [generation],
-        signedIn: true,
-        scenario: 'account-language',
-      });
+      const { chrome } = await chromeCase.read();
       const { current, offered } = await accountSettingsPage.editSiteLanguage();
       const target = await switchableLanguage(
         playwright.request,
@@ -56,10 +49,18 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
 
       await accountSettingsPage.saveSiteLanguage(target!);
 
-      // The session now carries the language. The cookie is read first: the LMS
-      // copies the language cookie a request carries into `pref-lang`, and the
-      // frontend-base Account app stores the preference and updates the cookie
-      // side by side, so a read sent with the old cookie would reset what it reads.
+      // The account stores the language and the session carries it. The
+      // preference is read without the language cookie, since the LMS copies
+      // the cookie a signed-in request carries into `pref-lang`.
+      expect(
+        await storedLanguagePreference(
+          playwright.request,
+          page.context(),
+          config,
+          username,
+          chrome.languageCookieName!,
+        ),
+      ).toBe(target);
       await expect
         .poll(
           async () =>
@@ -67,7 +68,6 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
               ?.value,
         )
         .toBe(target);
-      expect((await fetchPreferences(page.request, config, username))['pref-lang']).toBe(target);
       // The LMS serves the next page in it. Its `Content-Language` is the reading
       // every release shares: the legacy MFEs switch `dir` but leave
       // `<html lang>` as built.
@@ -93,17 +93,11 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
       dashboardPage,
       profilePage,
       chromeCase,
-      courseLearner,
+      signedInLearner,
     }) => {
-      const { username } = courseLearner.identity;
+      const { username } = signedInLearner.identity;
       await accountSettingsPage.goto();
-      const { chrome, generation } = await chromeCase.read();
-      // BASE-006: on the shell's Account app the switch races and is held.
-      chromeCase.expectKnownDefects({
-        generations: [generation],
-        signedIn: true,
-        scenario: 'account-language',
-      });
+      const { chrome } = await chromeCase.read();
       const { current, offered } = await accountSettingsPage.editSiteLanguage();
       const target = await switchableLanguage(
         playwright.request,
@@ -138,25 +132,6 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
         readings.filter((reading) => !language.test(reading.lang ?? '')),
         JSON.stringify(readings),
       ).toEqual([]);
-    },
-  );
-
-  test(
-    "switches from the shell's language menu",
-    { tag: ['@frontend-base', '@mfe-learner-dashboard'], annotation: testId('TC-00066') },
-    async ({ page, config, dashboardPage, siteFooter, courseLearner }) => {
-      const { username } = courseLearner.identity;
-      await dashboardPage.goto();
-      const before = (await fetchPreferences(page.request, config, username))['pref-lang'];
-
-      const chosen = await siteFooter.chooseAnotherLanguage(config.baseUrls.lms);
-
-      expect(chosen).not.toBe(before);
-      expect((await fetchPreferences(page.request, config, username))['pref-lang']).toBe(chosen);
-      await expect(page.locator('html')).toHaveAttribute(
-        'lang',
-        new RegExp(`^${chosen.split('-')[0]}`, 'i'),
-      );
     },
   );
 });
