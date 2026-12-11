@@ -182,11 +182,18 @@ test.describe(
       const unitKey = await buildUnit(page.request, config, contentCourse.courseKey, {
         label: `video-cancel ${suffix}`,
       });
-      const videoKey = await authorVideo(page.request, config, unitKey, `E2E video ${suffix}`);
+      const title = `E2E video ${suffix}`;
+      const videoKey = await authorVideo(page.request, config, unitKey, title);
       const fallback = `https://media.invalid/e2e-unsaved-${suffix}.mp4`;
 
       await studioUnitPage.goto(unitKey);
       await studioUnitPage.editComponentInIframe(videoKey);
+      // The editor can show other values before the block's own data lands:
+      // wait for it, or `addFallback` counts rows that are about to go.
+      await expect(studioVideoEditor.title).toHaveAttribute('title', title);
+      await expect(studioVideoEditor.videoUrlField).toHaveValue(
+        new RegExp(`${SAMPLE_YOUTUBE_ID}$`),
+      );
       await studioVideoEditor.addFallback(fallback);
 
       await studioVideoEditor.cancel();
