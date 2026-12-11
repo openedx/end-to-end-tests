@@ -14,8 +14,9 @@ Two parts:
   per BTR case. The BTR results publisher reads this table
   (`scripts/btr-sheet/coverage-gaps.mts`), so keep its shape.
 
-This file is refreshed by hand; see "Refreshing the coverage-gaps table" in
-[`DEVELOPER.md`](../DEVELOPER.md).
+This file is refreshed by hand. A daily workflow proposes changes to the table
+in an issue when a case's tests change; see "Refreshing the coverage-gaps
+table" in [`DEVELOPER.md`](../DEVELOPER.md).
 
 ## Learner Dates tab: past-due state
 

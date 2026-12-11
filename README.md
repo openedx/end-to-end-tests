@@ -579,6 +579,38 @@ removing a supported release is just an edit to that file (plus the matching
 openedx_release choices match .ci/openedx-releases.json" step fails the build
 if the two ever drift apart).
 
+### `daily_housekeeping.yml` — what goes stale without anyone noticing
+
+Once a day, three checks compare something this repository tracks by hand with
+what it tracks. Each keeps one issue open while there is something to do:
+opened when something moves, rewritten when it moves again, closed when the
+repository has caught up.
+
+| Job         | Compares                                                                                           | Against                                               | Label             | Files issues when                       |
+| ----------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------- | --------------------------------------- |
+| `btr-drift` | the BTR test plan sheet (its CSV export, no credentials)                                           | `.ci/btr-test-plan/<release>.json`                    | `btr-sheet-drift` | `BTR_DRIFT_FILE_ISSUES` is `true`       |
+| `findings`  | the state of every upstream issue and pull request [`docs/findings.md`](docs/findings.md) links to | `.ci/findings-upstream.json`; unlisted links are open | `findings-status` | `FINDINGS_STATUS_FILE_ISSUES` is `true` |
+| `coverage`  | the "Cases needing a manual check" table of [`docs/coverage_gaps.md`](docs/coverage_gaps.md)       | the tests and the plan's wording as they are now      | `coverage-gaps`   | `COVERAGE_GAPS_FILE_ISSUES` is `true`   |
+
+Until its repository variable is `true`, a check only says in the job summary
+what it would do. A manual run chooses with `dry_run`. What to do about each
+issue is in [`DEVELOPER.md`](DEVELOPER.md).
+
+`btr-drift` and `findings` only read and compare. `coverage` cannot: whether a
+test checks all of what a case asks for is a judgement. `npm run gaps:review --
+plan` lists the cases whose tests or wording changed since the commit in the
+table's "Reviewed against:" line; Claude Code reads each one against the tests
+that carry its id (`.github/housekeeping/coverage-gaps-prompt.md`) and writes a
+decision; `npm run gaps:review -- propose` keeps the decisions that fit the
+list, edits a copy of the table and writes the issue, with the diff. Nothing is
+committed: a person reads the proposal and applies the `coverage-gaps`
+artifact's patch. The job that runs Claude is set up like the triage job above
+(no GitHub token, federation instead of a stored key, read-only tools, writes
+only under `housekeeping/out/`). Decisions are remembered in the Actions cache
+by a hash of the wording, the specs' contents and the current row, so Claude
+runs only on a day when a listed case has changed. `HOUSEKEEPING_MODEL` and
+`HOUSEKEEPING_MAX_USD` override the model and the per-run spending cap.
+
 ### `run_tests_external.yml` — arbitrary, already-running installation
 
 Runs the suite against **any installation you already have running** — a Tutor
@@ -738,8 +770,9 @@ src/
   a11y/                # @axe-core/playwright WCAG 2.2 AA gate
 plugins/               # plugins: openinbox and mailpit (accounts, mail), and the
                        #   saLTIre LTI tool provider (saltire.plugin.ts)
-scripts/               # Node scripts: CI profiles, BTR sheet publisher, and the LTI 1.3
-                       #   test tool (lti-tool.mts) the run starts for `lti-tool`
+scripts/               # Node scripts: CI profiles, BTR sheet publisher, the daily
+                       #   housekeeping checks, and the LTI 1.3 test tool (lti-tool.mts)
+                       #   the run starts for `lti-tool`
 .ci/                   # CI configuration: releases, profiles, Tutor plugins, seeds
 docs/
   decisions/           # ADRs
