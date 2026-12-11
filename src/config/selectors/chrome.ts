@@ -137,15 +137,19 @@ export const CHROME_SELECTORS = {
 
   /**
    * The shell's language menu toggle — "Change language: English" — in the
-   * header (desktop and narrow layouts) and the footer. Told apart from the
-   * account menu's toggle by its label: the current language's name, marked
-   * with that language's code (`<span lang="en">`). The id is generated
-   * (`:r0:`), one per instance.
+   * header's dropdown layouts (`sm` and up) and the footer. Below `sm` the
+   * header offers the languages as a collapsible in its menu panel instead,
+   * with no toggle of this shape. Told apart from the account menu's toggle by
+   * its label: the current language's name, marked with that language's code
+   * (`<span lang="en">`). The id is generated (`:r0:`), one per instance.
    */
   languageMenuToggle: 'button.dropdown-toggle:has(span[lang])',
 
   /** The toggle's label: the current language's name, its code in `lang`. */
   languageMenuCurrent: 'span[lang]',
+
+  /** An open language menu: the dropdown holding the language names. */
+  languageMenuOpen: '.dropdown-menu.show:has(a.dropdown-item[lang])',
 } as const;
 
 /**

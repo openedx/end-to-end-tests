@@ -1,7 +1,6 @@
 import { expect, test } from '../../../src/fixtures';
-import { fetchPreferences } from '../../../src/api';
 import { testId } from '../../../src/reporting';
-import { switchableLanguage } from '../../../src/steps';
+import { storedLanguagePreference, switchableLanguage } from '../../../src/steps';
 
 /**
  * Switching the site language (TC-00066). The platform stores the choice as
@@ -17,10 +16,10 @@ import { switchableLanguage } from '../../../src/steps';
  * 3.1.1); pages rendered by frontend-platform MFEs do not (`FP-001`), and
  * `chromeCase` marks that test an expected failure wherever one is read.
  *
- * Readings go through the **browser's** request context (`page.request`): the
- * LMS copies the language cookie a request carries into `pref-lang`, so a
- * separate context still holding the old cookie would reset the preference it
- * reads.
+ * The LMS copies the language cookie a signed-in request carries into
+ * `pref-lang`, so the stored preference is read with the browser's session and
+ * no language cookie (`storedLanguagePreference`); other readings go through
+ * the browser's own request context (`page.request`).
  */
 test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () => {
   test(
@@ -50,9 +49,18 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
 
       await accountSettingsPage.saveSiteLanguage(target!);
 
-      // The session now carries the language. The cookie is read first: the LMS
-      // copies the language cookie a request carries into `pref-lang`, so a read
-      // sent with the old cookie would reset what it reads.
+      // The account stores the language and the session carries it. The
+      // preference is read without the language cookie, since the LMS copies
+      // the cookie a signed-in request carries into `pref-lang`.
+      expect(
+        await storedLanguagePreference(
+          playwright.request,
+          page.context(),
+          config,
+          username,
+          chrome.languageCookieName!,
+        ),
+      ).toBe(target);
       await expect
         .poll(
           async () =>
@@ -60,7 +68,6 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
               ?.value,
         )
         .toBe(target);
-      expect((await fetchPreferences(page.request, config, username))['pref-lang']).toBe(target);
       // The LMS serves the next page in it. Its `Content-Language` is the reading
       // every release shares: the legacy MFEs switch `dir` but leave
       // `<html lang>` as built.

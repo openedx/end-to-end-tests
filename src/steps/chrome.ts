@@ -1,9 +1,10 @@
-import type { APIRequest, APIRequestContext, Page } from '@playwright/test';
+import type { APIRequest, APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
 import { newCleanRequestContext } from '../auth';
 import { mfeMountPath, registrableDomain, type AppConfig } from '../config';
 import {
   fetchChromeConfig,
+  fetchPreferences,
   lmsServesLanguage,
   type ChromeConfig,
   type ChromeConfigSource,
@@ -253,6 +254,29 @@ export async function horizontalOverflow(page: Page): Promise<number> {
   return page.evaluate(() =>
     Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
   );
+}
+
+/**
+ * The `pref-lang` the account has stored, read with the browser's session but
+ * **without** its language cookie. On a signed-in request the LMS copies the
+ * language cookie it carries into `pref-lang` before answering, so a read on
+ * `page.request` reports the cookie, not what was stored before it; a request
+ * with no language cookie leaves the preference alone.
+ */
+export async function storedLanguagePreference(
+  apiRequest: APIRequest,
+  browser: BrowserContext,
+  config: AppConfig,
+  username: string,
+  cookieName: string,
+): Promise<string | undefined> {
+  const cookies = (await browser.cookies()).filter((cookie) => cookie.name !== cookieName);
+  const reader = await apiRequest.newContext({ storageState: { cookies, origins: [] } });
+  try {
+    return (await fetchPreferences(reader, config, username))['pref-lang'];
+  } finally {
+    await reader.dispose();
+  }
 }
 
 /**

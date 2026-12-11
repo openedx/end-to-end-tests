@@ -128,6 +128,7 @@ export {
   offDashboardMainLinks,
   partitionSiteLinks,
   readPageChrome,
+  storedLanguagePreference,
   switchableLanguage,
   type AnonymousHeaderExpectation,
   type ChromeDefectContext,

@@ -1,11 +1,19 @@
 import type { Page } from '@playwright/test';
 
+import { checkA11y } from '../../../src/a11y';
 import { provisionLearnerSession } from '../../../src/accounts';
 import { fetchPreferences } from '../../../src/api';
-import type { AppConfig } from '../../../src/config';
+import { hasAuthenticatedSession } from '../../../src/auth';
+import { CHROME_SELECTORS, type AppConfig } from '../../../src/config';
 import { expect, test } from '../../../src/fixtures';
 import { testId } from '../../../src/reporting';
-import { languageDirection, signIn, signOut, switchableLanguage } from '../../../src/steps';
+import {
+  languageDirection,
+  signIn,
+  signOut,
+  storedLanguagePreference,
+  switchableLanguage,
+} from '../../../src/steps';
 
 /**
  * Switching the site language from the frontend-base shell's language menu
@@ -32,9 +40,11 @@ import { languageDirection, signIn, signOut, switchableLanguage } from '../../..
  * switch shows in the page's `dir` too. The menu itself is only in the shell,
  * hence `@frontend-base`.
  *
- * Readings go through the **browser's** request context (`page.request`): the
- * LMS copies the language cookie a request carries into `pref-lang`, so a
- * separate context still holding the old cookie would reset the preference.
+ * The LMS copies the language cookie a signed-in request carries into
+ * `pref-lang`, so reading the preference on any context holding a language
+ * cookie reports that cookie. The stored preference is read with the
+ * browser's session and no language cookie (`storedLanguagePreference`), and
+ * the cookie is read on its own.
  */
 
 /** The language cookie's value in `page`'s browser. */
@@ -110,6 +120,10 @@ test.describe('Site language menu', { tag: ['@regression', '@frontend-base'] }, 
       );
       expect(target, 'the menu offers a second language the LMS serves').toBeDefined();
 
+      await siteHeader.languageMenu.open();
+      await checkA11y(page, { label: 'language-menu', include: CHROME_SELECTORS.languageMenuOpen });
+      await siteHeader.languageMenu.close();
+
       await siteHeader.languageMenu.choose(target!, {
         lmsBaseUrl: config.baseUrls.lms,
         signedIn: false,
@@ -159,9 +173,14 @@ test.describe('Site language menu', { tag: ['@regression', '@frontend-base'] }, 
 
       // The account now holds the choice, not the language it held before.
       await expect
-        .poll(
-          async () =>
-            (await fetchPreferences(page.request, config, identity.username))['pref-lang'],
+        .poll(() =>
+          storedLanguagePreference(
+            playwright.request,
+            page.context(),
+            config,
+            identity.username,
+            cookieName,
+          ),
         )
         .toBe(target);
       expect(await languageCookie(page, cookieName)).toBe(target);
@@ -205,11 +224,19 @@ test.describe('Site language menu', { tag: ['@regression', '@frontend-base'] }, 
         signedIn: true,
       });
 
+      // Read first, before any later request could carry the new cookie into it.
+      expect(
+        await storedLanguagePreference(
+          playwright.request,
+          page.context(),
+          config,
+          username,
+          cookieName,
+        ),
+      ).toBe(target);
+      expect(await languageCookie(page, cookieName)).toBe(target);
       await expect(page.locator('html')).toHaveAttribute('lang', target!);
       expect(await siteFooter.languageMenu.current()).toBe(target);
-      // The cookie first: a read sent with the old one would reset `pref-lang`.
-      expect(await languageCookie(page, cookieName)).toBe(target);
-      expect((await fetchPreferences(page.request, config, username))['pref-lang']).toBe(target);
       expect(await lmsLanguage(page, config)).toMatch(samePrimaryLanguage(target!));
 
       // Account Settings agrees with the menu.
@@ -253,16 +280,21 @@ test.describe('Site language menu', { tag: ['@regression', '@frontend-base'] }, 
 
       await accountSettingsPage.saveSiteLanguage(target!);
 
+      // Read first, before any later request could carry the new cookie into it.
+      expect(
+        await storedLanguagePreference(
+          playwright.request,
+          page.context(),
+          config,
+          signedInLearner.identity.username,
+          cookieName,
+        ),
+      ).toBe(target);
       expect(await siteHeader.languageMenu.current()).toBe(target);
       expect(await siteFooter.languageMenu.current()).toBe(target);
       await dashboardPage.goto();
       await expect(page.locator('html')).toHaveAttribute('lang', target!);
       expect((await siteHeader.languageMenu.offered()).active).toBe(target);
-      expect(
-        (await fetchPreferences(page.request, config, signedInLearner.identity.username))[
-          'pref-lang'
-        ],
-      ).toBe(target);
     },
   );
 
@@ -298,6 +330,9 @@ test.describe('Site language menu', { tag: ['@regression', '@frontend-base'] }, 
 
       await signOut(page, config, signedInLearner.identity.username);
 
+      expect(
+        hasAuthenticatedSession(await page.context().cookies(), config.jwtCookieHeaderPayload),
+      ).toBe(false);
       expect(await languageCookie(page, cookieName)).toBe(target);
       await catalogHomePage.goto();
       await expect(page.locator('html')).toHaveAttribute('lang', target!);

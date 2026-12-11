@@ -512,10 +512,11 @@ frontend-base conversion moves apps between frontends.
   required, plus one authorization), or left as it is where the install already
   has it on for every course, and the certificate switch is locked (see
   "Instructor-dashboard round trips").
-- **Read language back through the browser.** The LMS copies the language
-  cookie a request carries into `pref-lang`, so a language case reads the
-  preference on `page.request`; a separate context holding the old cookie would
-  reset it.
+- **Read the stored language without the language cookie.** The LMS copies the
+  language cookie a signed-in request carries into `pref-lang` before
+  answering, so a read on any context holding one reports the cookie, and an
+  old one would reset the preference. `storedLanguagePreference` reads it with
+  the browser's session and no language cookie; the cookie is read on its own.
 - **A language is its code, never its name.** The shell's language menu marks
   each name, and its toggle's label, with the language's `lang`
   (`LanguageMenuBlock`), so a case picks from what the menu offers and reads

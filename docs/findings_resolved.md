@@ -45,8 +45,8 @@ If one turns out to be open after all, move it back.
 | `ASPECTS-SEC-001` | `openedx/platform-plugin-aspects` (any signed-in user could get a Superset guest token) | **fixed** — [GHSA-hm6j-7x8q-5hqw](https://github.com/openedx/platform-plugin-aspects/security/advisories/GHSA-hm6j-7x8q-5hqw); TC-00552 asserts a learner is refused
 | `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **fix merged** (2026-10-14) — [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177); `fixme` on TC-00548 (the outcome is timing-dependent) stays until a stack running the fix is measured
 | `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning was a frontend app and Discussions a legacy MFE) | **fixed on Tutor `main`** (2026-12-09) — [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387) merged; `test.fail` lifted, TC-00029 and TC-00053 pass |
-| `BASE-006`  | `openedx/frontend-base` (`updateSiteLanguage` races its own two requests) | **fixed in `frontend-base`** (2026-12-11) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367) — the preference is stored before the session is switched; the runtime `fixme` on TC-00066 is lifted, and the language-menu cases assert the switch on every signed-in path |
-| `BASE-008`  | `openedx/frontend-base` (language menu names carry no `lang`) | **fixed in `frontend-base`** (2026-12-11) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367) — each name and the toggle label carry their language's code; TC-00066's language-menu cases read and pick languages by it |
+| `BASE-006`  | `openedx/frontend-base` (`updateSiteLanguage` races its own two requests) | **fix in review** (2026-12-11) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367), filed as [frontend-base#368](https://github.com/openedx/frontend-base/issues/368) — the preference is stored before the session is switched; the runtime `fixme` on TC-00066 is lifted, and the language-menu cases assert the switch on every signed-in path |
+| `BASE-008`  | `openedx/frontend-base` (language menu names carry no `lang`) | **fix in review** (2026-12-11) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367) — each name and the toggle label carry their language's code; TC-00066's language-menu cases read and pick languages by it |
 
 ---
 
@@ -987,7 +987,7 @@ locally on `main` (2026-12-11): with the two requests sent at once, the
 language-menu cases' signed-in paths reverted to the old language on about half
 of 24 attempts.
 
-**Resolution:** fixed in `frontend-base` (2026-12-11), [frontend-base#367](https://github.com/openedx/frontend-base/pull/367). `updateSiteLanguage` now
+**Resolution:** fix in review (2026-12-11), [frontend-base#367](https://github.com/openedx/frontend-base/pull/367). `updateSiteLanguage` now
 stores the preference first and switches the session after it, so the session
 request carries the new cookie the preference's response set. The same 24
 attempts all pass. The runtime `fixme` is lifted from TC-00066's Account
@@ -1005,7 +1005,7 @@ name is in, so a screen reader reads every name in the page's language (WCAG
 without matching their text: the old footer step picked "the first item other
 than the active one" and learned its code from the request it caused.
 
-**Resolution:** fixed in `frontend-base` (2026-12-11), [frontend-base#367](https://github.com/openedx/frontend-base/pull/367). Each item, and the
+**Resolution:** fix in review (2026-12-11), [frontend-base#367](https://github.com/openedx/frontend-base/pull/367). Each item, and the
 toggle's label, carries its language's code in `lang`. `LanguageMenuBlock`
 reads what the menu offers and shows as current from it, and picks a language
 by it.

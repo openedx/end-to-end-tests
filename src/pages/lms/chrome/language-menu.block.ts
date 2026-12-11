@@ -9,12 +9,15 @@ export interface OfferedLanguages {
 }
 
 /**
- * The frontend-base shell's language menu, in the header or the footer. Every
- * reading is a language code taken from the menu's own markup (each name is
- * marked with its `lang`), never a language's name. Locators and actions only.
+ * The frontend-base shell's language menu dropdown, in the header (from the
+ * `sm` breakpoint up) or the footer. Below `sm` the header's language menu is
+ * a collapsible inside its menu panel instead, which this block does not
+ * drive. Every reading is a language code taken from the menu's own markup
+ * (each name is marked with its `lang`), never a language's name. Locators
+ * and actions only.
  */
 export class LanguageMenuBlock {
-  /** The toggle — the visible one, as the header holds one per layout. */
+  /** The toggle — the visible one, as the header holds one per dropdown layout. */
   readonly toggle: Locator;
 
   constructor(
@@ -40,9 +43,14 @@ export class LanguageMenuBlock {
       active:
         links.find((link) => link.classList.contains('active'))?.getAttribute('lang') ?? undefined,
     }));
-    await this.page.keyboard.press('Escape');
-    await items.first().waitFor({ state: 'hidden' });
+    await this.close();
     return offered;
+  }
+
+  /** Closes the open menu (Escape) and waits for it to go. */
+  async close(): Promise<void> {
+    await this.page.keyboard.press('Escape');
+    await this.page.locator(CHROME_SELECTORS.languageMenuOpen).waitFor({ state: 'hidden' });
   }
 
   /**
@@ -66,7 +74,7 @@ export class LanguageMenuBlock {
   }
 
   /** Opens the menu and returns its toggle's id, which labels the menu. */
-  private async open(): Promise<string> {
+  async open(): Promise<string> {
     const toggleId = (await this.toggle.getAttribute('id')) ?? '';
     const firstItem = this.page.locator(languageMenuItems(toggleId)).first();
     await this.toggle.click();
