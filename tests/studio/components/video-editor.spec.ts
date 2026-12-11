@@ -17,13 +17,13 @@ const pdfBytes = (label: string) =>
 /**
  * The video editor's settings on a course video: an existing video opens with
  * the values saved on the block (fallback sources, start and stop times, the
- * handout, the license, downloads), and changes to the fallbacks, the license
- * and the handout survive a save and a reopen.
+ * handout, the license, downloads), changes to the fallbacks, the license and
+ * the handout survive a save and a reopen, and a transcript can be uploaded,
+ * replaced and deleted from the Transcripts widget.
  *
  * The block is set up through the API with the test's own values; the saved
  * metadata (`GET /xblock/<video>`) decides what was kept. Sources are
- * `media.invalid` URLs — nothing is played. Transcripts on a course video are
- * not covered here: see `video.spec.ts` (TC-00214).
+ * `media.invalid` URLs — nothing is played.
  */
 test.describe(
   'Studio video editor settings',

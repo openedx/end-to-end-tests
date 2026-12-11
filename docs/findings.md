@@ -108,7 +108,7 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `STUDIO-011` | `openedx/frontend-app-authoring` (`verawood`: an outline rename is saved twice) | open, no `fixme` — fixed on `master`; `rename()` in `course-outline.page.ts` retries opening the next field |
 | `STUDIO-012` | `openedx/frontend-app-authoring` (TinyMCE 8 editor iframe has no title in Chromium) | open, no `fixme` — `frame-title` baselined on the `studio-schedule-details` scan only |
 | `STUDIO-013` | `openedx/openedx-platform` (`cms` unit iframe: Studio's generic dropdown toggle intermittently swallows clicks on a component's three-dot menu, leaving it clipped or its items dead) | **fix PR** [openedx-platform#39534](https://github.com/openedx/openedx-platform/pull/39534) open; declarative `fixme` + `knownGap` on TC-00222's menu-copy test and on every menu case in `tests/studio/unit/access-and-links.spec.ts` and `component-menu.spec.ts`; the paste test stages the copy through the API |
-| `STUDIO-014` | `openedx/frontend-app-authoring` (unit page: a component's access dialog, opened again after a save, does not show the saved restriction) | **filed** - [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407), a regression on `master`: the reopened-dialog case in `tests/studio/unit/access-and-links.spec.ts` is gated on `component-access-reopen` (undeclared on `main`); the save itself is asserted green beside it |
+| `STUDIO-014` | `openedx/frontend-app-authoring` (unit page: a component's access dialog, opened again after a save, does not show the saved restriction) | **filed** - [frontend-app-authoring#3407](https://github.com/openedx/frontend-app-authoring/issues/3407), a regression on `master`: the reopened-dialog case in `tests/studio/unit/access-and-links.spec.ts` is gated on `component-access-reopen` (undeclared on `main`); both it and the save beside it are held on `STUDIO-013` meanwhile |
 | `PLAT-010`  | `openedx/edx-platform` (`content_staging` clipboard save)     | **filed** - [#39118](https://github.com/openedx/openedx-platform/issues/39118), fix PR [#39244](https://github.com/openedx/openedx-platform/pull/39244) open, no `fixme` — worked around in `copyToClipboard` (a 500 is re-issued)
 | `PLAT-011`  | `openedx/openedx-platform` (problem previews: MathJax renders an empty math element as an unlabelled `svg[role=img]`) | open, no `fixme` — the in-context Analytics scans cover only their panel; no other scan reaches a problem preview yet
 | `INSTR-009` | `openedx/edx-platform` + `openedx/frontend-app-instructor-dashboard` (allowance Delete: numeric id ignored, failure shown as success) | **filed** - [openedx-platform#39228](https://github.com/openedx/openedx-platform/issues/39228) and [frontend-app-instructor-dashboard#258](https://github.com/openedx/frontend-app-instructor-dashboard/issues/258) (tracked here as [#135](https://github.com/openedx/end-to-end-tests/issues/135)), `test.fail` on TC-00541's delete test
@@ -676,7 +676,8 @@ gated on the `component-access-reopen` capability, declared for `verawood` and
 not for `main` (like `rbac-error-view-action` for `RBAC-008`), so it runs where
 the dialog works and skips where it does not;
 "restricts a component to a content group from its menu" asserts the save.
-Upstream ask: refresh the unit's data (not the component's) after a component's
+Both go through the component's menu, so both are held (`fixme`) on `STUDIO-013`
+until its fix lands. Upstream ask: refresh the unit's data (not the component's) after a component's
 access is saved.
 
 ### `PLAT-007` — the Blocks API returns 500 to a learner enrolled in a course that has not started

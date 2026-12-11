@@ -21,13 +21,12 @@ import { knownGap } from '../../../src/reporting';
  *
  * The UI drives; the units' children (the container API, in order) decide.
  * The iframe's rendering of the test's own components (by usage key) is the
- * page's reading. Menu items are activated from the keyboard (`STUDIO-013`,
- * see `UnitComponentMenu`). No BTR case: these pin the unit page's behaviour
- * for the Redux-to-React-Query refactor (`openedx/frontend-app-authoring#3400`).
+ * page's reading. No BTR case: these pin the unit page's behaviour for the
+ * Redux-to-React-Query refactor (`openedx/frontend-app-authoring#3400`).
  *
  * Every case is held (`fixme`): depending on load order, Studio's generic
- * dropdown toggle swallows clicks on the menu, so its items do nothing
- * (`STUDIO-013`).
+ * dropdown toggle swallows clicks on the menu, so its items do nothing, and
+ * activating them from the keyboard does not help (`STUDIO-013`).
  */
 const MENU_GAP = knownGap(
   'STUDIO-013: Studio’s generic dropdown toggle can swallow clicks on a component’s menu in the unit iframe, so its items intermittently do nothing',

@@ -26,12 +26,11 @@ import { waitForWrite } from './wait-for-write';
  * the path through the iframe. Locators and single-surface actions; every
  * action waits for the write it causes and returns it.
  *
- * `STUDIO-013`: about half the time the opened menu stays clipped inside the
- * iframe (the MFE is never asked to grow it), and its items, while visible,
- * cannot be clicked: the header's own action list intercepts the pointer. An
- * item is therefore activated from the keyboard (Enter on the focused item),
- * which reaches it whichever way the menu rendered. The mouse path itself is
- * held by TC-00222's `fixme` (`components/clipboard.spec.ts`).
+ * Items are activated from the keyboard (Enter on the focused item), which
+ * reaches them even when the menu stays clipped inside the iframe. That does
+ * not get around `STUDIO-013`: when Studio's generic dropdown toggle swallows
+ * the events, the items do nothing whether clicked or entered, so every case
+ * that drives this menu is held by a `fixme` until the platform fix lands.
  */
 export class UnitComponentMenu {
   private readonly s = STUDIO_UNIT_PAGE_SELECTORS;
