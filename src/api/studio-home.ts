@@ -155,6 +155,14 @@ export interface StudioCourseListQuery {
   readonly order?: string;
   readonly activeOnly?: boolean;
   readonly archivedOnly?: boolean;
+  /**
+   * Inclusive lower bound on the course start: an ISO 8601 datetime with `Z` or a UTC offset
+   * (`2027-07-01T00:00:00.000+04:00`), sent as `start_date_on_or_after`. A bare date is
+   * refused with a 400.
+   */
+  readonly startDateOnOrAfter?: string;
+  /** Inclusive upper bound on the course start; the same format as `startDateOnOrAfter`. */
+  readonly startDateOnOrBefore?: string;
   readonly page?: number;
   readonly pageSize?: number;
 }
@@ -186,9 +194,11 @@ function toSummary(raw: RawStudioCourse): StudioCourseSummary {
  *
  * Releases before the paginated v2 endpoint answer `404`; then the (unpaginated)
  * `courses` array of {@link STUDIO_HOME_PATH} is filtered here so callers see one
- * shape. Only `search` is honoured on that fallback.
+ * shape. Only `search` is honoured on that fallback, and a start-date bound there
+ * throws rather than being ignored.
  *
- * @throws {ApiError} on any other failure.
+ * @throws {ApiError} on any other failure, or on a start-date bound when the release has
+ *   no v2 endpoint.
  */
 export async function listStudioCourses(
   request: APIRequestContext,
@@ -201,6 +211,12 @@ export async function listStudioCourses(
   if (query.order !== undefined) params.set('order', query.order);
   if (query.activeOnly) params.set('active_only', 'true');
   if (query.archivedOnly) params.set('archived_only', 'true');
+  if (query.startDateOnOrAfter !== undefined) {
+    params.set('start_date_on_or_after', query.startDateOnOrAfter);
+  }
+  if (query.startDateOnOrBefore !== undefined) {
+    params.set('start_date_on_or_before', query.startDateOnOrBefore);
+  }
   if (query.page !== undefined) params.set('page', String(query.page));
   if (query.pageSize !== undefined) params.set('page_size', String(query.pageSize));
   const suffix = params.size > 0 ? `?${params.toString()}` : '';
@@ -208,6 +224,12 @@ export async function listStudioCourses(
   const response = await request.get(`${origin}${STUDIO_COURSES_PATH}${suffix}`);
 
   if (response.status() === 404) {
+    if (query.startDateOnOrAfter !== undefined || query.startDateOnOrBefore !== undefined) {
+      throw new ApiError(
+        'The start-date filter needs the v2 Studio course list, which this release does not serve.',
+        { status: 404, url: response.url(), body: '' },
+      );
+    }
     // Older release without the v2 endpoint: fall back to the v1 home payload.
     const home = await request.get(`${origin}${STUDIO_HOME_PATH}`);
     const raw = await studioJson<RawStudioHome>(home, 'Reading Studio Home');

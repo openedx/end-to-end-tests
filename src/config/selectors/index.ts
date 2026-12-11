@@ -50,6 +50,7 @@ export {
   type SidebarPageKey,
 } from './studio-sidebar';
 export { TAG_DRAWER_SELECTORS, encodedTagValue } from './tag-drawer';
+export { COURSE_SEARCH_SELECTORS } from './course-search';
 export { TAXONOMY_SELECTORS } from './taxonomies';
 export { STUDIO_FILES_SELECTORS, FILES_ROW_CELL, FILES_ROW_MENU } from './studio-files';
 export { STUDIO_TEXTBOOKS_SELECTORS } from './studio-textbooks';
