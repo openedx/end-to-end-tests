@@ -218,6 +218,19 @@ needing a manual check", that the BTR results publisher reads: a case listed
 there is marked as needing a person even when its tests pass. Nothing
 regenerates it, so it is only as current as its last review.
 
+The `coverage` job of the `Daily housekeeping` workflow reviews part of it
+every day and opens an issue (label `coverage-gaps`) when a row should change.
+It reads again the cases that, since the commit in the "Reviewed against:"
+line, gained or lost their tests, have a row and a changed spec, or were
+reworded in the plan. It does **not** read the cases that had tests and no row
+at the last review, however much their specs changed since. Claude Code
+proposes the rows, so read each one against the tests before accepting it:
+removing a row lets the sheet write the case up as `Passed`. To accept, apply
+`coverage_gaps.patch` from the run's `coverage-gaps` artifact (`git apply`),
+drop what you disagree with, and commit; the patch also moves the "Reviewed
+against:" commit. `npm run gaps:review -- plan --release willow` shows the
+same worklist locally.
+
 Update it in the same PR when you:
 
 - add or extend a spec so that a `partial`, `gap` or `no test` row no longer
@@ -241,8 +254,8 @@ The specs carry a case's id; the case's wording lives in a sheet that changes
 without this repository hearing of it. `.ci/btr-test-plan/<release>.json` is
 the version the suite was written against: per case, the title, setup notes
 and description (normalized) with a hash of them and the id, plus one hash
-over the whole sheet. The `BTR sheet drift` workflow compares it with the live
-sheet every day and keeps one issue open per release while they differ,
+over the whole sheet. The `btr-drift` job of the `Daily housekeeping` workflow
+compares it with the live sheet every day and keeps one issue open per release while they differ,
 listing each reworded, added, removed or renumbered case beside the specs that
 carry its id. The check only reads the sheet's CSV export, without
 credentials. The same hashes let the sheet itself colour a reworded case; see
@@ -271,6 +284,34 @@ the next check. A correction belongs in the sheet, and then arrives here as a
 reworded case. The one thing changed on the way in is an e-mail address that
 could be a person's, which is stored (and hashed) as `<email>`; addresses at
 `example.com`, `.org` and `.net` are kept.
+
+## When an upstream issue moves
+
+[`docs/findings.md`](docs/findings.md) links each filed finding to its upstream
+issue and fix PR, and says in prose where they stand. The `findings` job of
+the `Daily housekeeping` workflow asks GitHub for the state of every linked
+issue and pull request each day and keeps one issue open (label
+`findings-status`) while any of them is not in the state the log accounts for.
+
+A link is expected to be open. `.ci/findings-upstream.json` lists the
+exceptions the log already describes: a duplicate that was closed, a merged PR
+cited as the cause, a fix that is merged but not yet in a release the suite
+runs on. So a new finding with an open issue needs no change there, and a
+closed issue or merged PR is reported once, until the log has dealt with it:
+
+```sh
+GH_TOKEN=$(gh auth token) npm run findings:status              # report: test-results/findings-status/
+GH_TOKEN=$(gh auth token) npm run findings:status -- --update --only PLAT-006,LIB-001
+GH_TOKEN=$(gh auth token) npm run findings:status -- --update  # accept every link as it is
+```
+
+When the issue reports a finding, check whether the fix has reached the
+releases the suite runs on, then update the index row (and move the finding to
+[`docs/findings_resolved.md`](docs/findings_resolved.md) and drop its
+`test.fail()`, `fixme`, baseline entry or workaround if it is no longer open).
+Run `--update` in the same PR: it says "the log describes these links as they
+are now". The token needs no permission; it only lifts GitHub's anonymous rate
+limit, which is lower than the number of links.
 
 ## Accessibility
 

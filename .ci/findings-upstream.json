@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "acknowledged": {
+    "openedx/frontend-app-admin-console#296": "merged",
+    "openedx/frontend-app-authoring#3005": "merged",
+    "openedx/frontend-app-authoring#3340": "merged",
+    "openedx/openedx-authz#139": "closed",
+    "openedx/openedx-authz#345": "merged",
+    "openedx/openedx-authz#354": "closed",
+    "openedx/openedx-core#571": "merged",
+    "openedx/openedx-core#575": "merged",
+    "openedx/openedx-core#663": "closed",
+    "openedx/xblock-lti-consumer#766": "closed",
+    "overhangio/tutor#1506": "closed",
+    "overhangio/tutor#1507": "merged"
+  }
+}
