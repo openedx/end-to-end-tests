@@ -1315,8 +1315,8 @@ export interface CourseSearchCourses {
   readonly C: CourseSearchCourse;
   readonly F: CourseSearchCourse;
   /**
-   * What to type into the search box to list only this worker's courses. It ends in a dash so
-   * that worker 1 never matches worker 10.
+   * What to type into the search box to list only this worker's courses. It is unique to the
+   * run and the worker, and ends in a dash so that worker 1 never matches worker 10.
    */
   readonly searchTerm: string;
   /** The year of the courses' starts, fixed when the worker creates them. */
@@ -2393,7 +2393,7 @@ async function provisionCourseSearchCourses(
 ): Promise<CourseSearchCourses | undefined> {
   const config = getConfig();
   if (!config.capabilities.has('competencies')) return undefined;
-  const searchTerm = `tzfilter-w${workerInfo.parallelIndex}-`;
+  const searchTerm = `tzfilter-${getRunId()}-w${workerInfo.parallelIndex}-`;
   const letters = ['A', 'B', 'C', 'F'] as const;
   // Next year, so that the starts are never in the past and the calendar pages forward.
   const year = new Date().getUTCFullYear() + 1;
