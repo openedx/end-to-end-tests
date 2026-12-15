@@ -1048,11 +1048,12 @@ export interface TestFixtures {
   competencyScrollTree: CompetencyTree;
   /**
    * The course search pane of the Competency Management page on the worker author's
-   * browser. Take it with {@link competencyTree}, which opens the page, and
-   * {@link WorkerFixtures.courseSearchCourses}, which holds the courses to find. For cases
-   * tagged `@competencies`: refuses an untagged test.
+   * browser, with the {@link competencyTree} that opens the page, the
+   * {@link WorkerFixtures.courseSearchCourses} the pane is to find, and the author's
+   * `page`. A test asks for no other fixture, so the worker's courses are built before
+   * the page exists. For cases tagged `@competencies`: refuses an untagged test.
    */
-  courseSearch: CourseSearchBlock;
+  courseSearch: CourseSearch;
   /**
    * The upload-agreement gating declared for this installation, with its
    * `UserAgreement` rows seeded (see {@link WorkerFixtures.seededUploadAgreements},
@@ -1285,6 +1286,18 @@ export interface CompetencyTree {
   readonly competency: CompetencyManagementPage;
   /** The author's API context (same session as the page), for the tag-list oracles. */
   readonly request: APIRequestContext;
+}
+
+/** What {@link TestFixtures.courseSearch} hands a spec. */
+export interface CourseSearch {
+  /** The shared Competency taxonomy and its page on the author's browser. */
+  readonly competencyTree: CompetencyTree;
+  /** The course search pane of that page. */
+  readonly block: CourseSearchBlock;
+  /** The worker's courses, which the pane is to find. */
+  readonly courses: CourseSearchCourses;
+  /** The author's browser page, for the accessibility scan. */
+  readonly page: Page;
 }
 
 /**
@@ -5190,15 +5203,29 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     );
   },
 
-  courseSearch: async ({ page, studioAuthorSession, courseSearchCourses }, use, testInfo) => {
-    void studioAuthorSession;
+  // The order of the dependencies is load-bearing. The worker's courses must exist before
+  // the page's browser context does: building them may sign the author in again, which
+  // ends the session of an already-open page under `PREVENT_CONCURRENT_LOGINS`.
+  // Playwright sets dependencies up in declaration order: its current behaviour, not a
+  // documented guarantee.
+  courseSearch: async (
+    { courseSearchCourses, authoredCourse, competencyTree, page },
+    use,
+    testInfo,
+  ) => {
+    void authoredCourse;
     requireCapabilityTag(testInfo, 'competencies');
     if (courseSearchCourses === undefined) {
       throw new Error(
         'The worker did not create the course-search courses although the gate passed.',
       );
     }
-    await use(new CourseSearchBlock(page));
+    await use({
+      competencyTree,
+      block: new CourseSearchBlock(page),
+      courses: courseSearchCourses,
+      page,
+    });
   },
 
   uploadAgreements: async ({ config, seededUploadAgreements }, use) => {
