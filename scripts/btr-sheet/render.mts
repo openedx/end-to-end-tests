@@ -303,9 +303,13 @@ function testerNote(note: string): string {
   return note.replace(CAPABILITY_SKIP, 'not run in CI: needs $1');
 }
 
-/** Whether a test's note records a dispute with the sheet (possibly behind an `in <profile>: ` prefix). */
+/**
+ * Whether a test's note records a dispute with the sheet. The dispute leads the
+ * note of a clean pass and follows `; ` after a flaky or a failure note, in
+ * either case possibly behind an `in <profile>: ` prefix.
+ */
 function isDisputed(test: RunTest): boolean {
-  return /^(in [^:]+: )?(flaky: [^;]+; )?disputed: /.test(test.note);
+  return /(^(in [^:]+: )?|; )disputed: /.test(test.note);
 }
 
 /** A run note without the `in <profile>: ` prefix it gets when profiles disagree. */
@@ -368,6 +372,21 @@ function exportResult(c: RunCase): string {
     return 'unverified';
   }
   return c.verdict;
+}
+
+/**
+ * Whether a case's exported result can stand as its verdict without a tester.
+ * `verified` can. `failed` can only when the run watched a known defect fail
+ * (a `test.fail()` that duly failed) and nothing failed unexpectedly: an
+ * unexplained failure may be the suite's own, and a `test.fixme()` never ran,
+ * so nothing would say when its defect is fixed. Both of those are for a
+ * person to look at.
+ */
+function isSettled(c: RunCase, result: string): boolean {
+  if (result === 'verified') {
+    return true;
+  }
+  return result === 'failed' && c.verdict !== 'failed' && c.tests.some(isExpectedFailure);
 }
 
 /**
@@ -442,10 +461,12 @@ function exportRunInfo(run: BtrRun, ctx: PublishContext, gaps: CoverageGaps | un
  *   an issue) reads `failed`: on `Latest` it is `partial` or `unverified`,
  *   which a tester would take for "nothing wrong found". The note names the
  *   defect. A fixme for something the suite lacks stays as the run has it.
- * - **E2E Manual Check** is `no` when the result settles the case (`verified`
- *   or `failed`), no test of it disputes the sheet, and the coverage-gaps
+ * - **E2E Manual Check** is `no` when the result settles the case
+ *   ({@link isSettled}: `verified`, or `failed` on a known defect the run
+ *   watched fail), no test of it disputes the sheet, and the coverage-gaps
  *   table does not list it; `yes` otherwise. A `no` is what lets a test-plan
- *   sheet take the result as the case's verdict without a tester.
+ *   sheet take the result as the case's verdict without a tester, so an
+ *   unexplained failure and a defect held by a `fixme` both stay `yes`.
  * - **E2E Notes** leads with the coverage-gaps reason, then the run's notes.
  * - Cases the table lists as `no test` get a row of their own (`unverified`),
  *   so the sheet can say why nothing ran. A case in neither the run nor the
@@ -470,8 +491,7 @@ export function renderExport(
     const found = gaps?.byTestId.get(c.testId);
     const gap = found && found.reason !== 'no test' ? found : undefined;
     const result = exportResult(c);
-    const settled = result === 'verified' || result === 'failed';
-    const manual = !settled || gap !== undefined || c.tests.some(isDisputed);
+    const manual = !isSettled(c, result) || gap !== undefined || c.tests.some(isDisputed);
     const notes = [gap ? gapNote(gap) : '', exportRunNotes(c.tests)].filter(Boolean).join('\n');
     return [c.testId, result, manual ? 'yes' : 'no', plainCell(notes), url, planHash(c.testId)];
   });

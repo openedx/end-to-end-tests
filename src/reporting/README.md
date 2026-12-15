@@ -198,14 +198,18 @@ plan sheet's side (the import, the lookup formulas and the Apps Script in
   reason with "Suite gap" if it has to lead with a finding. A case that failed
   only because a `test.fail()` unexpectedly passed reads `unverified`, with the
   stale-marker note.
-- **E2E Manual Check** is `no` when the result settles the case: it is
-  `verified` or `failed`, no test of it disputes the sheet, and the case is not
-  listed in the "Cases needing a manual check" table of
-  [`docs/coverage_gaps.md`](../../docs/coverage_gaps.md), which the publisher
-  reads from the checkout (`--coverage-gaps`). Otherwise it is `yes`: a
-  `partial` or `unverified` case always is. A plan sheet can take a `no` row's
-  result as the case's verdict (passed or failed) without a tester; a `failed`
-  row listed in the table still asks for one. A missing or malformed table is a
+- **E2E Manual Check** is `no` when the result settles the case, no test of it
+  disputes the sheet, and the case is not listed in the "Cases needing a manual
+  check" table of [`docs/coverage_gaps.md`](../../docs/coverage_gaps.md), which
+  the publisher reads from the checkout (`--coverage-gaps`). Otherwise it is
+  `yes`. Two results settle a case: `verified`, and `failed` where the run
+  watched a known defect fail (a `test.fail()` that duly failed) and nothing
+  failed unexpectedly. A `partial` or `unverified` case is never settled; nor is
+  an unexplained failure, which may be the suite's own, or a defect held by a
+  `test.fixme()`, which never ran and so cannot say when the defect is fixed. A
+  plan sheet can take a `no` row's result as the case's verdict (passed or
+  failed) without a tester; a settled row listed in the table still asks for
+  one. A disputed test says so in its note whether it passed or failed. A missing or malformed table is a
   `::warning::`, not a failure.
 - **E2E Notes** leads with that table's reason (`manual check (wording): …`),
   then the run's notes, shortened: a capability skip reads

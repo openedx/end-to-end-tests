@@ -53,9 +53,15 @@ rather than unit position, and map its answer types onto `ProblemBlock`.
 
 Reviewed against: Willow Test Sheet V2.0 (2026-11-19), suite at d551e7a.
 
-A case belongs here when a passing run still leaves something for a person to
-check. Cases the run already reports as held back, expected to fail, disputed,
-skipped or failed are **not** listed: the run says so itself.
+A case belongs here when the run's result still leaves something for a person
+to check. Most non-passing cases need no row, because the results export asks
+for a manual check on its own: a case that is held back (`test.fixme`),
+disputed, skipped, or failed without a known defect behind it.
+
+The exception is a case that fails on a known defect the run watched fail (a
+`test.fail()` that duly failed). The export takes that as the case's verdict,
+failed, with no manual check. List such a case here if a person should still
+look at it, for example because its tests cover only part of the case.
 
 One row per case, sorted by Test ID. `Reason` is one of:
 

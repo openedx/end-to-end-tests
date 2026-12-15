@@ -315,7 +315,7 @@ const GAPS = parseCoverageGaps(
     '| TC-00005 | no test | Third-party SSO needs a real identity provider. |',
     '| TC-00020 | wording | Expects a link labeled Discover. |',
     '| TC-00021 | partial | Only the single-item path is driven. |',
-    '| TC-00621 | wording | Expects the exact error text. |',
+    '| TC-00068 | wording | Expects the exact country names. |',
     '<!-- manual-check-table:end -->',
   ].join('\n'),
 );
@@ -370,6 +370,28 @@ const EXPORT_RUN: BtrRun = {
       runTest({
         status: 'skipped',
         note: 'in default: expected failure (known defect): BASE-004: logos differ',
+      }),
+    ]),
+    // A known defect the run watched fail, on a case the gaps table lists.
+    exportCase('TC-00068', 'unverified', [
+      runTest({
+        status: 'skipped',
+        note: 'expected failure (known defect): PROF-003: no country to choose',
+      }),
+    ]),
+    // A known defect beside an unexplained failure: the run's own verdict is failed.
+    exportCase('TC-00619', 'failed', [
+      runTest({
+        status: 'skipped',
+        note: 'expected failure (known defect): RBAC-003: no display name',
+      }),
+      runTest({ title: 'r › lists the row', status: 'failed', note: 'failed: boom' }),
+    ]),
+    // A disputed test that failed: the dispute follows the failure in its note.
+    exportCase('TC-00440', 'failed', [
+      runTest({
+        status: 'failed',
+        note: 'in default: failed: boom; disputed: RBAC-004: a toast, not an error view',
       }),
     ]),
     // Fixmes held for a product defect: a finding id leads the reason.
@@ -466,13 +488,16 @@ test.describe('renderExport', { tag: '@unit' }, () => {
       'TC-00021',
       'TC-00038',
       'TC-00060',
+      'TC-00068',
       'TC-00160',
       'TC-00214',
       'TC-00272',
       'TC-00287',
       'TC-00311',
       'TC-00423',
+      'TC-00440',
       'TC-00568',
+      'TC-00619',
       'TC-00620',
       'TC-00621',
       'TC-00637',
@@ -489,16 +514,16 @@ test.describe('renderExport', { tag: '@unit' }, () => {
     expect(byId.get('TC-00272')).toEqual(['verified', 'no', 'flaky: passed on attempt 2', RUN_URL]);
   });
 
-  test('a failure passes through and, like a clean pass, needs no manual check', () => {
+  test('an unexplained failure passes through and needs a manual check', () => {
     expect(byId.get('TC-00016')).toEqual([
       'failed',
-      'no',
+      'yes',
       "'=failed: expect(locator).toBeVisible()", // cannot run as a formula
       RUN_URL,
     ]);
   });
 
-  test('an expected failure for a known defect reads failed, naming the defect', () => {
+  test('a known defect the run watched fail reads failed and needs no manual check', () => {
     expect(byId.get('TC-00038')).toEqual([
       'failed',
       'no',
@@ -513,9 +538,21 @@ test.describe('renderExport', { tag: '@unit' }, () => {
     ]);
   });
 
-  test('a fixme held for a product defect reads failed; a suite-gap fixme does not', () => {
-    expect(byId.get('TC-00160')?.slice(0, 2)).toEqual(['failed', 'no']); // finding id
-    expect(byId.get('TC-00568')?.slice(0, 2)).toEqual(['failed', 'no']); // finding id, then a link
+  test('a known defect beside an unexplained failure still needs a manual check', () => {
+    expect(byId.get('TC-00619')?.slice(0, 2)).toEqual(['failed', 'yes']);
+  });
+
+  test('a disputed test that failed needs a manual check and says what it disputes', () => {
+    expect(byId.get('TC-00440')?.slice(0, 3)).toEqual([
+      'failed',
+      'yes',
+      'in default: failed: boom; disputed: RBAC-004: a toast, not an error view',
+    ]);
+  });
+
+  test('a fixme held for a product defect reads failed but never ran, so it needs a manual check; a suite-gap fixme is not a failure', () => {
+    expect(byId.get('TC-00160')?.slice(0, 2)).toEqual(['failed', 'yes']); // finding id
+    expect(byId.get('TC-00568')?.slice(0, 2)).toEqual(['failed', 'yes']); // finding id, then a link
     expect(byId.get('TC-00637')?.slice(0, 2)).toEqual(['unverified', 'yes']); // issue link alone
     expect(byId.get('TC-00214')?.slice(0, 2)).toEqual(['unverified', 'yes']); // "Suite gap"
     expect(byId.get('TC-00287')?.slice(0, 2)).toEqual(['partial', 'yes']); // no defect cited
@@ -531,11 +568,13 @@ test.describe('renderExport', { tag: '@unit' }, () => {
     expect(byId.get('TC-00621')?.[0]).toBe('failed');
   });
 
-  test('a failed case in the gaps table still needs a manual check', () => {
-    expect(byId.get('TC-00621')?.slice(0, 2)).toEqual(['failed', 'yes']);
-    expect(byId.get('TC-00621')?.[2]).toContain(
-      'manual check (wording): Expects the exact error text.',
-    );
+  test('a settled failure in the gaps table still needs a manual check', () => {
+    expect(byId.get('TC-00068')?.slice(0, 3)).toEqual([
+      'failed',
+      'yes',
+      'manual check (wording): Expects the exact country names.\n' +
+        'expected failure (known defect): PROF-003: no country to choose',
+    ]);
   });
 
   test('a skip for several capabilities is reworded too', () => {
@@ -620,9 +659,9 @@ test.describe('renderExport', { tag: '@unit' }, () => {
       ['Coverage gaps reviewed against', 'Willow Test Sheet V2.0 (2026-11-19), suite at abc1234.'],
       ['Summary', 'e2e on verawood · run 123456 · 2026-09-15 · abcdef1'],
     ]);
-    // Rows past the block (header + 19 cases = 20 rows, 7 labels) are blank there.
+    // Rows past the block (header + 22 cases = 23 rows, 7 labels) are blank there.
     expect(grid.slice(EXPORT_INFO_LABELS.length).map((row) => row.slice(6))).toEqual(
-      Array.from({ length: 13 }, () => ['', '']),
+      Array.from({ length: 16 }, () => ['', '']),
     );
   });
 
