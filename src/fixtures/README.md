@@ -133,9 +133,10 @@ Rules:
   subject and a sentinel. `forumCast('poster' | 'moderator')` is one account per
   part per worker (the `rbacCast` rule: a part is a role); the moderator is
   granted `Moderator` by the worker author and confirmed from its own session.
-  Every learner carries `notificationTray`, `notificationPreferences`,
-  `discussions` and `sidebarDiscussions` (the same MFE in the in-unit sidebar)
-  page objects bound to its page; `notificationTray` alone is the author's, on
+  Every learner carries `notificationTray`, `notificationPreferences` and
+  `discussions` page objects bound to its page, and
+  `openSidebarDiscussions()`, which opens the in-unit sidebar and returns the
+  same app as it renders there; `notificationTray` alone is the author's, on
   the test's `page`, for staff recipients. `mailboxLearner(options)` is a
   `notificationRecipient` registered at a fresh inbox of the configured mailbox
   provider, which it also hands over (`@email-inbox` specs only).

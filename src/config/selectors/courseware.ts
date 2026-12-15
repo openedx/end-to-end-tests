@@ -93,10 +93,16 @@ export const COURSEWARE_SELECTORS = {
   activeRightSidebarTrigger: '.sidebar-active .sidebar-trigger-btn',
 
   /**
-   * The open discussions sidebar: an iframe of the discussions MFE's in-context
-   * view (`{DISCUSSIONS_MFE}/<course>/category/<unit>?inContextSidebar`).
+   * The open discussions sidebar, in either of its two forms. Where Discussions
+   * is a frontend app in the same site as Learning (`main`), the app renders in
+   * Learning's own page, inside `.discussions-sidebar-viewport`. Where it is a
+   * separate MFE (`verawood` and older), the sidebar is an iframe of its
+   * in-context view (`{DISCUSSIONS_MFE}/<course>/category/<unit>?inContextSidebar`).
    */
-  discussionsSidebar: '.discussions-sidebar-frame',
+  discussionsSidebar: ':is(.discussions-sidebar-viewport, iframe.discussions-sidebar-frame)',
+
+  /** The framed form of the discussions sidebar alone. */
+  discussionsSidebarFrame: 'iframe.discussions-sidebar-frame',
 
   /**
    * Subsection completion markers in the outline tray. The three states are

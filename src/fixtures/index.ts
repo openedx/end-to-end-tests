@@ -1465,8 +1465,12 @@ export interface RoundTripLearner {
   readonly notificationPreferences: NotificationPreferencesPage;
   /** The discussions MFE, full page. */
   readonly discussions: DiscussionsPage;
-  /** The same MFE inside the learning MFE's in-unit discussions sidebar (open it first). */
-  readonly sidebarDiscussions: DiscussionsPage;
+  /**
+   * Opens the in-unit discussions sidebar on the unit this learner is on, and
+   * returns the same app as it renders there: in the unit's page, or in the
+   * sidebar's frame where it is a separate MFE.
+   */
+  openSidebarDiscussions(): Promise<DiscussionsPage>;
   /**
    * The course structure **as this learner sees it** (Blocks API): unreleased,
    * hidden, group-restricted and unsatisfied-gated blocks are absent. The
@@ -2080,7 +2084,8 @@ async function provisionRoundTripLearner(
     notificationTray: new NotificationTray(page, config),
     notificationPreferences: new NotificationPreferencesPage(page, config),
     discussions: new DiscussionsPage(page, config),
-    sidebarDiscussions: new DiscussionsPage(page, config, unitPage.discussionsFrame),
+    openSidebarDiscussions: async () =>
+      new DiscussionsPage(page, config, await unitPage.openDiscussionsSidebar()),
     outline: () => fetchCourseOutline(request, config, courseKey, identity.username),
     sequence: (sequentialId) => fetchSequenceMetadata(request, config, sequentialId),
     navigation: () => fetchCourseNavigation(request, config, courseKey),

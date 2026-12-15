@@ -30,10 +30,11 @@ function isDiscussionWrite(
  * The discussions MFE (`{DISCUSSIONS_MFE}/<course>/…`): the post list, its
  * search and views, one open post, and the new-post editor.
  *
- * The same MFE renders inside the learning MFE's discussions sidebar (an iframe
- * of its in-context view), so every locator is taken from `root` — the page
- * itself, or that frame — while responses are awaited on the page, which sees
- * the frame's requests too.
+ * The same app renders inside the learning MFE's discussions sidebar: in the
+ * unit's own page where both are frontend apps of one site, in an iframe of
+ * its in-context view where it is a separate MFE. Every locator is taken from
+ * `root` — the page itself, or that frame — while responses are awaited on the
+ * page, which sees the frame's requests too.
  *
  * Each action waits for the discussion-API request it causes and returns it;
  * the spec reads the outcome from `src/api/discussions.ts`.
