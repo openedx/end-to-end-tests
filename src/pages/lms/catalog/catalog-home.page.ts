@@ -24,9 +24,14 @@ export class CatalogHomePage {
     this.courseCards = page.locator(CATALOG_SELECTORS.courseCard);
   }
 
+  /** The LMS root, which lands on the catalog home. */
+  get url(): string {
+    return `${this.config.baseUrls.lms}/`;
+  }
+
   /** Opens the LMS root, which lands on the catalog home. */
   async goto(): Promise<void> {
-    await this.page.goto(`${this.config.baseUrls.lms}/`);
+    await this.page.goto(this.url);
     await this.banner.waitFor({ timeout: TIMEOUTS.navigation });
   }
 

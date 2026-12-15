@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { CHROME_SELECTORS, languageMenuOtherItems } from '../../../config';
+import { CHROME_SELECTORS } from '../../../config';
+import { LanguageMenuBlock } from './language-menu.block';
 
 /**
  * The page footer, over both footer generations (the frontend-base shell's and
@@ -15,7 +16,8 @@ export class FooterBlock {
   readonly poweredByLink: Locator;
   /** The shell's "© {year} {siteName}." line; absent from the legacy footer. */
   readonly legalNotice: Locator;
-  readonly languageMenuTrigger: Locator;
+  /** The shell footer's language menu; absent from the legacy footer. */
+  readonly languageMenu: LanguageMenuBlock;
 
   constructor(private readonly page: Page) {
     this.root = page.locator(CHROME_SELECTORS.footer).first();
@@ -23,7 +25,7 @@ export class FooterBlock {
     this.imageLinks = this.root.locator(CHROME_SELECTORS.footerImageLink);
     this.poweredByLink = this.imageLinks.last();
     this.legalNotice = this.root.locator(CHROME_SELECTORS.footerLegalNotice).first();
-    this.languageMenuTrigger = this.root.locator(CHROME_SELECTORS.languageMenuTrigger).first();
+    this.languageMenu = new LanguageMenuBlock(page, this.root);
   }
 
   /** The absolute URLs of every footer link, in document order. */
@@ -60,24 +62,6 @@ export class FooterBlock {
     return this.imageLinks
       .locator('img')
       .evaluateAll((images) => images.map((img) => img.getBoundingClientRect().height));
-  }
-
-  /**
-   * Picks the first language the shell's language menu offers other than the
-   * current one, and waits for the preference it stores. Returns the language
-   * code the menu stored — the menu items carry no code of their own.
-   */
-  async chooseAnotherLanguage(lmsBaseUrl: string): Promise<string> {
-    const triggerId = (await this.languageMenuTrigger.getAttribute('id')) ?? '';
-    await this.languageMenuTrigger.click();
-    const stored = this.page.waitForResponse(
-      (r) =>
-        r.url().startsWith(`${lmsBaseUrl}/api/user/v1/preferences/`) &&
-        r.request().method() === 'PATCH',
-    );
-    await this.page.locator(languageMenuOtherItems(triggerId)).first().click();
-    const body = JSON.parse((await stored).request().postData() ?? '{}') as Record<string, string>;
-    return body['pref-lang'] ?? '';
   }
 
   /** The absolute URLs a set of footer links point at. */

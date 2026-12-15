@@ -319,6 +319,16 @@ export interface TestFixtures {
     readonly aboutPage: CourseAboutPage;
   };
   /**
+   * Opens another fresh, signed-out browser — a second device — whose own
+   * language is `locale` when given (what `navigator.language` and
+   * `Accept-Language` report), with its header and footer. Closed after the test.
+   */
+  newSignedOutBrowser: (options?: { readonly locale?: string }) => Promise<{
+    readonly page: Page;
+    readonly header: HeaderBlock;
+    readonly footer: FooterBlock;
+  }>;
+  /**
    * The landing page opened for a signed-out visitor, with the generation of
    * frontend that rendered its chrome and the configuration behind it. A chrome
    * defect known for that generation and layout (`KNOWN_CHROME_DEFECTS`) marks
@@ -454,6 +464,12 @@ export interface TestFixtures {
    * (ADR-0002 parallel-safety).
    */
   courseLearner: CourseLearner;
+  /**
+   * {@link courseLearner} without a course: a learner of this test's own,
+   * signed in on the test's `request` and browser context, for cases that
+   * change the learner's own settings and need no `COURSE_KEY`.
+   */
+  signedInLearner: { readonly identity: LearnerIdentity };
   /** {@link courseLearner}, enrolled in {@link courseKey} through the API. */
   enrolledCourse: EnrolledCourse;
   /**
@@ -2629,6 +2645,21 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await context.close();
   },
 
+  newSignedOutBrowser: async ({ browser }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async ({ locale } = {}) => {
+      const context = await newCleanBrowserContext(browser, locale === undefined ? {} : { locale });
+      contexts.push(context);
+      const browserPage = await context.newPage();
+      return {
+        page: browserPage,
+        header: new HeaderBlock(browserPage),
+        footer: new FooterBlock(browserPage),
+      };
+    });
+    for (const context of contexts) await context.close();
+  },
+
   chromeCase: async ({ page, request, config, siteHeader }, use, testInfo) => {
     await use({
       read: () => readPageChrome(page, siteHeader, request, config),
@@ -2640,10 +2671,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         // The note names the chrome the defect was matched on, so a case that
         // passes on one release and is masked on another reads as such.
         const on = `(masked on the ${[...new Set(context.generations)].join(' / ')} chrome)`;
-        for (const defect of defects) {
-          if (defect.intermittent) testInfo.fixme(true, `${defect.reason} ${on}`);
-          else testInfo.fail(true, `${defect.reason} ${on}`);
-        }
+        for (const defect of defects) testInfo.fail(true, `${defect.reason} ${on}`);
       },
       requireSupportUrl: (chrome, configured) => {
         const capability = configured ? 'support-url' : 'no-support-url';
@@ -2880,6 +2908,14 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await page.context().addCookies((await request.storageState()).cookies);
 
     await use({ courseKey, identity });
+  },
+
+  signedInLearner: async ({ page, request, config }, use) => {
+    // As `courseLearner`: the session registration created, handed to the browser.
+    const identity = await provisionLearnerSession(request, config);
+    await page.context().clearCookies();
+    await page.context().addCookies((await request.storageState()).cookies);
+    await use({ identity });
   },
 
   enrolledCourse: async ({ request, courseLearner, enrollLearner }, use) => {

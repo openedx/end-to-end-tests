@@ -36,7 +36,9 @@ Rules:
   checks.
 - Per-test identity where state is mutated: `courseLearner` provisions a fresh
   learner and installs its session over the project's shared storage state, so
-  enrollment and completion tests are parallel-safe.
+  enrollment and completion tests are parallel-safe. `signedInLearner` does the
+  same without needing `COURSE_KEY`, for cases that change the learner's own
+  settings (the site language).
 - **Worker-scoped state where creation is irreversible.** Studio offers no
   course-deletion API, so `authoredCourse` is a worker fixture: one course per
   worker, created on first use and reused by every Studio spec in that worker,
@@ -215,6 +217,10 @@ Rules:
   CMS worker to register it (`special-exams` capability).
 - **A visitor's About page.** `signedOutVisitor.aboutPage` reads the catalog's
   About page on a signed-out context, for what an author published.
+- **A second device is another browser.** `newSignedOutBrowser` opens fresh,
+  signed-out contexts on demand, each optionally in a browser language of its
+  own (`locale`), for the language cases: a browser's own language, and an
+  account's language reaching a browser it was not chosen in.
 - **Teams live in the content course.** `teamsCourse` writes one open topic
   (`e2e-teams`) into its `teams_configuration` when missing; learners create
   teams in it, and teams accumulate, since a learner cannot delete one.
