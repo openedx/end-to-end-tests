@@ -45,6 +45,7 @@ import { TagDrawer } from '../pages/studio/sidebar/tag-drawer.page';
 import { TaxonomyListPage } from '../pages/studio/taxonomies/taxonomy-list.page';
 import { TaxonomyDetailPage } from '../pages/studio/taxonomies/taxonomy-detail.page';
 import { CompetencyManagementPage } from '../pages/studio/taxonomies/competency-management.page';
+import { CourseSearchBlock } from '../pages/studio/taxonomies/course-search.block';
 import { FilesPage } from '../pages/studio/files/files.page';
 import { TextbooksPage } from '../pages/studio/textbooks/textbooks.page';
 import { UpdatesPage } from '../pages/studio/updates/updates.page';
@@ -142,6 +143,8 @@ import {
   ensureTeamsTopic,
   updateAdvancedSettings,
   updateCourseDetails,
+  fetchCourseDetails,
+  listStudioCourses,
   type AuthoredSection,
   type SectionShape,
   StudioSessionExpiredError,
@@ -1044,6 +1047,14 @@ export interface TestFixtures {
    */
   competencyScrollTree: CompetencyTree;
   /**
+   * The course search pane of the Competency Management page on the worker author's
+   * browser, with the {@link competencyTree} that opens the page, the
+   * {@link WorkerFixtures.courseSearchCourses} the pane is to find, and the author's
+   * `page`. A test asks for no other fixture, so the worker's courses are built before
+   * the page exists. For cases tagged `@competencies`: refuses an untagged test.
+   */
+  courseSearch: CourseSearch;
+  /**
    * The upload-agreement gating declared for this installation, with its
    * `UserAgreement` rows seeded (see {@link WorkerFixtures.seededUploadAgreements},
    * which does the work once per worker). Skips without a configured admin or
@@ -1275,6 +1286,54 @@ export interface CompetencyTree {
   readonly competency: CompetencyManagementPage;
   /** The author's API context (same session as the page), for the tag-list oracles. */
   readonly request: APIRequestContext;
+}
+
+/** What {@link TestFixtures.courseSearch} hands a spec. */
+export interface CourseSearch {
+  /** The shared Competency taxonomy and its page on the author's browser. */
+  readonly competencyTree: CompetencyTree;
+  /** The course search pane of that page. */
+  readonly block: CourseSearchBlock;
+  /** The worker's courses, which the pane is to find. */
+  readonly courses: CourseSearchCourses;
+  /** The author's browser page, for the accessibility scan. */
+  readonly page: Page;
+}
+
+/**
+ * The start dates (UTC) of the courses {@link WorkerFixtures.courseSearchCourses} creates, in
+ * January and February of `year`. Each falls on a different day in at least two of
+ * Asia/Tbilisi (UTC+4), America/New_York (UTC-5 in winter) and UTC. The two edges are
+ * one minute before local midnight in Tbilisi and exactly local midnight in New York.
+ */
+export function courseSearchStarts(year: number): Record<'A' | 'B' | 'C' | 'F', string> {
+  return {
+    A: `${year}-01-31T22:00:00Z`,
+    B: `${year}-02-01T02:00:00Z`,
+    C: `${year}-01-31T19:59:00Z`,
+    F: `${year}-02-01T05:00:00Z`,
+  };
+}
+
+/** A course of {@link WorkerFixtures.courseSearchCourses} with the start the platform stored. */
+export interface CourseSearchCourse extends AuthoredCourse {
+  /** The course's `start_date` as Schedule & Details reads it back (ISO 8601, UTC). */
+  readonly startUtc: string;
+}
+
+/** What {@link WorkerFixtures.courseSearchCourses} hands a spec. */
+export interface CourseSearchCourses {
+  readonly A: CourseSearchCourse;
+  readonly B: CourseSearchCourse;
+  readonly C: CourseSearchCourse;
+  readonly F: CourseSearchCourse;
+  /**
+   * What to type into the search box to list only this worker's courses. It is unique to the
+   * run and the worker, and ends in a dash so that worker 1 never matches worker 10.
+   */
+  readonly searchTerm: string;
+  /** The year of the courses' starts, fixed when the worker creates them. */
+  readonly year: number;
 }
 
 /** What a spec passes to {@link TestFixtures.competencyTaxonomySeeder}. */
@@ -1575,6 +1634,16 @@ export interface WorkerFixtures {
   seededCompetencyTree: Taxonomy | undefined;
   /** {@link seededCompetencyTree} with the 104-tag file the scroll check needs. */
   seededCompetencyScrollTree: Taxonomy | undefined;
+  /**
+   * The four courses the course search's start-date cases look for, created once per
+   * worker as the worker author with the starts of {@link courseSearchStarts} and
+   * named with the worker's {@link CourseSearchCourses.searchTerm}. Waits until the
+   * course list returns each of them for its own start as both bounds of the start-date
+   * filter, and checks that the list does not return the first one for a lower bound a minute
+   * after its start. Fails the worker with the reason where either check fails. `undefined`
+   * without the `competencies` capability. Courses cannot be deleted, so they stay.
+   */
+  courseSearchCourses: CourseSearchCourses | undefined;
   /**
    * Which of the two migration models this target follows, probed once per
    * worker with **no blast radius**: a waffle override is saved for an
@@ -2319,6 +2388,105 @@ async function withSeededCompetencyTree(
       // Best-effort teardown: a run-unique name means a leftover never collides.
     }
   }
+}
+
+/**
+ * Creates the worker's four course-search courses one after another, since creating several
+ * at once under an organization that does not exist yet races (`STUDIO-001`). Sets their
+ * starts, then waits until the course list returns each one for its own start as both
+ * bounds of the start-date filter; the filter reads `CourseOverview`, which is refreshed
+ * some time after the save. Finally it checks that the first course is not returned for a
+ * lower bound a minute after its start, which shows that the list applies the filter and
+ * does not ignore the parameters.
+ */
+async function provisionCourseSearchCourses(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  workerAuthor: WorkerAuthor | undefined,
+  workerInfo: WorkerInfo,
+): Promise<CourseSearchCourses | undefined> {
+  const config = getConfig();
+  if (!config.capabilities.has('competencies')) return undefined;
+  const searchTerm = `tzfilter-${getRunId()}-w${workerInfo.parallelIndex}-`;
+  const letters = ['A', 'B', 'C', 'F'] as const;
+  // Next year, so that the starts are never in the past and the calendar pages forward.
+  const year = new Date().getUTCFullYear() + 1;
+  const starts = courseSearchStarts(year);
+  const planned = letters.map((letter) => ({
+    letter,
+    start: starts[letter],
+    identity: newCourseIdentity(
+      config,
+      getRunId(),
+      `W${workerInfo.parallelIndex}TZ${letter}`,
+      `${searchTerm}${letter.toLowerCase()}`,
+    ),
+  }));
+  const courses: Partial<Record<(typeof letters)[number], CourseSearchCourse>> = {};
+  for (const [index, { start, identity }] of planned.entries()) {
+    await provisionWorkerCourse(playwright, workerAuthor, identity, async (request, courseKey) => {
+      await updateCourseDetails(request, config, courseKey, { start_date: start });
+      if (index < planned.length - 1) return;
+      // Every course is saved now; the last seed still holds the author's session.
+      for (const other of planned) {
+        const listed = await pollUntil(
+          async () =>
+            (
+              await listStudioCourses(request, config, {
+                search: other.identity.displayName,
+                startDateOnOrAfter: other.start,
+                startDateOnOrBefore: other.start,
+              })
+            ).courses.some((summary) => summary.courseKey === other.identity.courseKey),
+          (found) => found,
+          TIMEOUTS.contentPublish,
+        );
+        if (!listed.satisfied) {
+          throw capabilityContradicted(
+            'competencies',
+            `the Studio course list did not return ${other.identity.courseKey} for its own ` +
+              `start ${other.start} as both bounds of the start-date filter within ` +
+              `${TIMEOUTS.contentPublish} ms (openedx-platform #39163 serves the filter)`,
+          );
+        }
+      }
+      // A backend without the filter still returns a course for the equal bounds above, so
+      // show that the filter is applied: a lower bound a minute after the start excludes it.
+      const probe = planned[0];
+      if (probe === undefined) throw new Error('No course-search course was planned.');
+      const afterStart = new Date(Date.parse(probe.start) + 60_000).toISOString();
+      const ignored = (
+        await listStudioCourses(request, config, {
+          search: probe.identity.displayName,
+          startDateOnOrAfter: afterStart,
+        })
+      ).courses.some((summary) => summary.courseKey === probe.identity.courseKey);
+      if (ignored) {
+        throw capabilityContradicted(
+          'competencies',
+          `the Studio course list returned ${probe.identity.courseKey} for a lower bound ` +
+            `${afterStart} after its start ${probe.start}, so it ignores the start-date ` +
+            'filter (openedx-platform #39163 serves it)',
+        );
+      }
+      for (const other of planned) {
+        const startUtc = (await fetchCourseDetails(request, config, other.identity.courseKey))
+          .start_date;
+        if (typeof startUtc !== 'string') {
+          throw new Error(`Schedule & Details of ${other.identity.courseKey} has no start_date.`);
+        }
+        courses[other.letter] = {
+          ...other.identity,
+          studioUrl: `${studioOrigin(config)}/course/${other.identity.courseKey}`,
+          startUtc,
+        };
+      }
+    });
+  }
+  const { A, B, C, F } = courses;
+  if (A === undefined || B === undefined || C === undefined || F === undefined) {
+    throw new Error('The course-search courses were not all read back after they were created.');
+  }
+  return { A, B, C, F, searchTerm, year };
 }
 
 /**
@@ -3307,6 +3475,15 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // The delete at worker end can take 15-30 s on a stack with leftover ObjectTags
     // (TAG-007), and this taxonomy has 104 tags to import and delete.
     { scope: 'worker', timeout: TIMEOUTS.studioSetup * 3 },
+  ],
+
+  courseSearchCourses: [
+    async ({ playwright, workerAuthor }, use, workerInfo) => {
+      await use(await provisionCourseSearchCourses(playwright, workerAuthor, workerInfo));
+    },
+    // Four sequential creates, each with its own seed, then the wait for the filter to see
+    // them, which runs under `contentPublish`.
+    { scope: 'worker', timeout: TIMEOUTS.studioSetup * 4 + TIMEOUTS.contentPublish },
   ],
 
   seededUploadAgreements: [
@@ -5024,6 +5201,31 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         authorTaxonomyPages.competency,
       ),
     );
+  },
+
+  // The order of the dependencies is load-bearing. The worker's courses must exist before
+  // the page's browser context does: building them may sign the author in again, which
+  // ends the session of an already-open page under `PREVENT_CONCURRENT_LOGINS`.
+  // Playwright sets dependencies up in declaration order: its current behaviour, not a
+  // documented guarantee.
+  courseSearch: async (
+    { courseSearchCourses, authoredCourse, competencyTree, page },
+    use,
+    testInfo,
+  ) => {
+    void authoredCourse;
+    requireCapabilityTag(testInfo, 'competencies');
+    if (courseSearchCourses === undefined) {
+      throw new Error(
+        'The worker did not create the course-search courses although the gate passed.',
+      );
+    }
+    await use({
+      competencyTree,
+      block: new CourseSearchBlock(page),
+      courses: courseSearchCourses,
+      page,
+    });
   },
 
   uploadAgreements: async ({ config, seededUploadAgreements }, use) => {
