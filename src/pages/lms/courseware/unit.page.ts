@@ -48,9 +48,8 @@ export class UnitPage {
   readonly rightSidebarTriggers: Locator;
   /** A right-hand trigger whose sidebar is open. */
   readonly activeRightSidebarTrigger: Locator;
-  /** The open discussions sidebar, and the discussions MFE framed in it. */
+  /** The open discussions sidebar: the panel in the page, or the iframe of it. */
   readonly discussionsSidebar: Locator;
-  readonly discussionsFrame: FrameLocator;
   readonly bookmarkButton: Locator;
   readonly calculatorToggle: Locator;
   readonly calculatorResult: Locator;
@@ -74,7 +73,6 @@ export class UnitPage {
     this.rightSidebarTriggers = page.locator(COURSEWARE_SELECTORS.rightSidebarTrigger);
     this.activeRightSidebarTrigger = page.locator(COURSEWARE_SELECTORS.activeRightSidebarTrigger);
     this.discussionsSidebar = page.locator(COURSEWARE_SELECTORS.discussionsSidebar);
-    this.discussionsFrame = page.frameLocator(COURSEWARE_SELECTORS.discussionsSidebar);
     this.bookmarkButton = page.locator(COURSEWARE_SELECTORS.bookmarkButton);
     this.calculatorToggle = page.locator(COURSEWARE_SELECTORS.calculatorToggle);
     this.calculatorResult = page.locator(COURSEWARE_SELECTORS.calculatorResult);
@@ -90,13 +88,21 @@ export class UnitPage {
 
   /**
    * Opens the discussions sidebar from its trigger — the only right-hand trigger
-   * on a free enrollment — and waits for the framed discussions MFE to attach.
+   * on a free enrollment — and waits for the discussions app to show in it.
    * The learning MFE keeps one sidebar open at a time, so this closes the
    * outline tray (TC-00053).
+   *
+   * Returns where the app's markup is: the sidebar's frame where the sidebar
+   * is an iframe, and otherwise this page, since the app then renders in the
+   * page itself and its menus and dialogs open outside the sidebar's panel.
    */
-  async openDiscussionsSidebar(): Promise<void> {
+  async openDiscussionsSidebar(): Promise<Page | FrameLocator> {
     await this.rightSidebarTriggers.first().click();
     await this.discussionsSidebar.waitFor();
+    const framed = await this.discussionsSidebar.evaluate((panel) => panel.tagName === 'IFRAME');
+    return framed
+      ? this.page.frameLocator(COURSEWARE_SELECTORS.discussionsSidebarFrame)
+      : this.page;
   }
 
   /** Collapses or expands the outline tray from its own control. */

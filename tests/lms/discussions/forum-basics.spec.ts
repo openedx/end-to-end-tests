@@ -45,8 +45,7 @@ test.describe(
         const offered = await waitForLearnerTopic(learner.request, config, courseKey, topicId);
         expect(offered.satisfied, `topics offered: ${offered.last.join(', ')}`).toBe(true);
         await learner.unitPage.goto(courseKey, forumUnit.sequentialId, forumUnit.unitId);
-        await learner.unitPage.openDiscussionsSidebar();
-        const sidebar = learner.sidebarDiscussions;
+        const sidebar = await learner.openSidebarDiscussions();
 
         const editor = await sidebar.startPost();
         // The sidebar's editor is fixed to the unit's topic.

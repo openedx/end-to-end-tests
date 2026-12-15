@@ -53,9 +53,10 @@ Page objects live in the same platform-domain folder as the specs that use them,
 v3/configurations/` they send. Serves `tests/lms/notifications/`.
 - `pages/lms/discussions/discussions.page.ts` is the discussions MFE (post list,
   search, views, the open post's hover actions and actions menu) plus its
-  `PostEditor`. It takes a `root` — the page, or the learning MFE's discussions
-  sidebar frame (`UnitPage.discussionsFrame`) — so the in-unit forum is driven by
-  the same object. Serves `tests/lms/discussions/`.
+  `PostEditor`. It takes a `root` — the page, or the frame
+  `UnitPage.openDiscussionsSidebar()` returns where the in-unit sidebar is an
+  iframe — so the in-unit forum is driven by the same object. Serves
+  `tests/lms/discussions/`.
 - `pages/lms/ora-grading/ora-grading.page.ts` is the ORA staff grading MFE's
   submissions list for one ORA (reached by URL from `mfeUrls.oraGrading`; rows
   by the learner's username, statuses by the badge's variant), and
