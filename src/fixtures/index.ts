@@ -2671,10 +2671,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         // The note names the chrome the defect was matched on, so a case that
         // passes on one release and is masked on another reads as such.
         const on = `(masked on the ${[...new Set(context.generations)].join(' / ')} chrome)`;
-        for (const defect of defects) {
-          if (defect.intermittent) testInfo.fixme(true, `${defect.reason} ${on}`);
-          else testInfo.fail(true, `${defect.reason} ${on}`);
-        }
+        for (const defect of defects) testInfo.fail(true, `${defect.reason} ${on}`);
       },
       requireSupportUrl: (chrome, configured) => {
         const capability = configured ? 'support-url' : 'no-support-url';

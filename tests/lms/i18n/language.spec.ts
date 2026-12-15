@@ -1,6 +1,10 @@
 import { expect, test } from '../../../src/fixtures';
 import { testId } from '../../../src/reporting';
-import { storedLanguagePreference, switchableLanguage } from '../../../src/steps';
+import {
+  samePrimaryLanguage,
+  storedLanguagePreference,
+  switchableLanguage,
+} from '../../../src/steps';
 
 /**
  * Switching the site language (TC-00066). The platform stores the choice as
@@ -72,9 +76,7 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
       // every release shares: the legacy MFEs switch `dir` but leave
       // `<html lang>` as built.
       const next = await page.request.get(dashboardPage.url, { maxRedirects: 0 });
-      expect(next.headers()['content-language']).toMatch(
-        new RegExp(`^${target!.split('-')[0]}`, 'i'),
-      );
+      expect(next.headers()['content-language']).toMatch(samePrimaryLanguage(target!));
     },
   );
 
@@ -127,7 +129,7 @@ test.describe('Site language', { tag: ['@regression', '@authenticated'] }, () =>
         signedIn: true,
         scenario: 'page-language',
       });
-      const language = new RegExp(`^${target!.split('-')[0]}(-|$)`, 'i');
+      const language = samePrimaryLanguage(target!);
       expect(
         readings.filter((reading) => !language.test(reading.lang ?? '')),
         JSON.stringify(readings),

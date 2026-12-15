@@ -9,6 +9,7 @@ import { expect, test } from '../../../src/fixtures';
 import { testId } from '../../../src/reporting';
 import {
   languageDirection,
+  samePrimaryLanguage,
   signIn,
   signOut,
   storedLanguagePreference,
@@ -59,11 +60,6 @@ async function languageCookie(page: Page, name: string): Promise<string | undefi
 async function lmsLanguage(page: Page, config: AppConfig): Promise<string | undefined> {
   const response = await page.request.get(`${config.baseUrls.lms}/dashboard`, { maxRedirects: 0 });
   return response.headers()['content-language'];
-}
-
-/** Matches a language tag with the same primary language as `code`. */
-function samePrimaryLanguage(code: string): RegExp {
-  return new RegExp(`^${code.split('-')[0]}(-|$)`, 'i');
 }
 
 test.describe('Site language menu', { tag: ['@regression', '@frontend-base'] }, () => {

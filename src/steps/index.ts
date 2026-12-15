@@ -130,6 +130,7 @@ export {
   offDashboardMainLinks,
   partitionSiteLinks,
   readPageChrome,
+  samePrimaryLanguage,
   storedLanguagePreference,
   switchableLanguage,
   type AnonymousHeaderExpectation,

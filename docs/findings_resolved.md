@@ -998,12 +998,11 @@ language and stays on the old one. Measured in CI on `main` (run 37354172509,
 `…=en` a moment later, and the preference read back `en`, on all three
 attempts. Other runs pass, so it is a race.
 
-**Coverage impact:** open. TC-00066's two Account Settings cases are held
-(`fixme`) where the Account page renders in the frontend-base shell, through
-`KNOWN_CHROME_DEFECTS` with the defect marked intermittent: an expected failure
-would fail the run whenever the race goes the right way. The legacy Account app
-(`verawood`) still runs them. A likely fix is to store the preference first and
-switch the session after it.
+**Coverage impact:** while it was open, TC-00066's two Account Settings cases
+were held (`fixme`) where the Account page rendered in the frontend-base shell,
+through `KNOWN_CHROME_DEFECTS` with the defect marked intermittent: an expected
+failure would have failed the run whenever the race went the right way. The
+legacy Account app (`verawood`) kept running them.
 
 **Not only Account Settings:** the header and footer language menus call the
 same `updateSiteLanguage`, so every signed-in switch in the shell raced. Measured

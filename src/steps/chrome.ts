@@ -113,12 +113,6 @@ export interface KnownChromeDefect {
   readonly cases: readonly string[];
   readonly applies: (context: ChromeDefectContext) => boolean;
   readonly reason: string;
-  /**
-   * The defect is a race that breaks the case on some runs only, so the case is
-   * held (`fixme`) rather than expected to fail: an expected failure that
-   * happens to pass would fail the run.
-   */
-  readonly intermittent?: true;
 }
 
 export interface ChromeDefectContext {
@@ -292,6 +286,19 @@ export function languageDirection(code: string): 'ltr' | 'rtl' {
 }
 
 /**
+ * A language code's primary language, lower-cased: `es` for `es-419` and for
+ * the LMS's `es_419` alike.
+ */
+function primaryLanguage(code: string): string {
+  return code.split(/[-_]/)[0]!.toLowerCase();
+}
+
+/** Matches a language tag with the same primary language as `code`. */
+export function samePrimaryLanguage(code: string): RegExp {
+  return new RegExp(`^${primaryLanguage(code)}([-_]|$)`, 'i');
+}
+
+/**
  * The first of the languages a page offers that differs from `current` and
  * that the LMS can serve (see `lmsServesLanguage`) — the one a language switch
  * can be proven on from the LMS's side. With `preferRightToLeft`, a
@@ -308,7 +315,6 @@ export async function switchableLanguage(
   offered: readonly string[],
   { preferRightToLeft = false }: { readonly preferRightToLeft?: boolean } = {},
 ): Promise<string | undefined> {
-  const primary = (code: string) => code.split(/[-_]/)[0]!.toLowerCase();
   const candidates = preferRightToLeft
     ? [
         ...offered.filter((code) => languageDirection(code) === 'rtl'),
@@ -318,7 +324,7 @@ export async function switchableLanguage(
   const anonymous = await newCleanRequestContext(apiRequest);
   try {
     for (const code of candidates) {
-      if (primary(code) === primary(current)) continue;
+      if (primaryLanguage(code) === primaryLanguage(current)) continue;
       if (await lmsServesLanguage(anonymous, config, code, cookieName)) return code;
     }
     return undefined;
