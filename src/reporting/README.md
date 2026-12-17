@@ -206,7 +206,8 @@ plan sheet's side (the import, the lookup formulas and the Apps Script in
   watched a known defect fail (a `test.fail()` that duly failed) and nothing
   failed unexpectedly. A `partial` or `unverified` case is never settled; nor is
   an unexplained failure, which may be the suite's own, or a defect held by a
-  `test.fixme()`, which never ran and so cannot say when the defect is fixed. A
+  `test.fixme()`, which never ran and so cannot say when the defect is fixed,
+  even beside a defect the run did watch fail. A
   plan sheet can take a `no` row's result as the case's verdict (passed or
   failed) without a tester; a settled row listed in the table still asks for
   one. A disputed test says so in its note whether it passed or failed. A missing or malformed table is a

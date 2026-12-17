@@ -387,6 +387,18 @@ const EXPORT_RUN: BtrRun = {
       }),
       runTest({ title: 'r › lists the row', status: 'failed', note: 'failed: boom' }),
     ]),
+    // A known defect the run watched fail beside one a fixme holds, which never ran.
+    exportCase('TC-00575', 'unverified', [
+      runTest({
+        status: 'skipped',
+        note: 'expected failure (known defect): RBAC-013: no success message',
+      }),
+      runTest({
+        title: 'p › hides drafts',
+        status: 'skipped',
+        note: 'fixme: RBAC-010: drafts are served to every role',
+      }),
+    ]),
     // A disputed test that failed: the dispute follows the failure in its note.
     exportCase('TC-00440', 'failed', [
       runTest({
@@ -497,6 +509,7 @@ test.describe('renderExport', { tag: '@unit' }, () => {
       'TC-00423',
       'TC-00440',
       'TC-00568',
+      'TC-00575',
       'TC-00619',
       'TC-00620',
       'TC-00621',
@@ -540,6 +553,10 @@ test.describe('renderExport', { tag: '@unit' }, () => {
 
   test('a known defect beside an unexplained failure still needs a manual check', () => {
     expect(byId.get('TC-00619')?.slice(0, 2)).toEqual(['failed', 'yes']);
+  });
+
+  test('a known defect beside one a fixme holds still needs a manual check', () => {
+    expect(byId.get('TC-00575')?.slice(0, 2)).toEqual(['failed', 'yes']);
   });
 
   test('a disputed test that failed needs a manual check and says what it disputes', () => {
@@ -659,9 +676,9 @@ test.describe('renderExport', { tag: '@unit' }, () => {
       ['Coverage gaps reviewed against', 'Willow Test Sheet V2.0 (2026-11-19), suite at abc1234.'],
       ['Summary', 'e2e on verawood · run 123456 · 2026-09-15 · abcdef1'],
     ]);
-    // Rows past the block (header + 22 cases = 23 rows, 7 labels) are blank there.
+    // Rows past the block (header + 23 cases = 24 rows, 7 labels) are blank there.
     expect(grid.slice(EXPORT_INFO_LABELS.length).map((row) => row.slice(6))).toEqual(
-      Array.from({ length: 16 }, () => ['', '']),
+      Array.from({ length: 17 }, () => ['', '']),
     );
   });
 

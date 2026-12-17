@@ -376,17 +376,23 @@ function exportResult(c: RunCase): string {
 
 /**
  * Whether a case's exported result can stand as its verdict without a tester.
- * `verified` can. `failed` can only when the run watched a known defect fail
- * (a `test.fail()` that duly failed) and nothing failed unexpectedly: an
- * unexplained failure may be the suite's own, and a `test.fixme()` never ran,
- * so nothing would say when its defect is fixed. Both of those are for a
- * person to look at.
+ * `verified` can. `failed` can only when every defect behind it is one the run
+ * watched fail (a `test.fail()` that duly failed) and nothing failed
+ * unexpectedly: an unexplained failure may be the suite's own, and a
+ * `test.fixme()` never ran, so nothing would say when its defect is fixed.
+ * Both of those are for a person to look at, also when they sit beside a
+ * defect the run did watch.
  */
 function isSettled(c: RunCase, result: string): boolean {
   if (result === 'verified') {
     return true;
   }
-  return result === 'failed' && c.verdict !== 'failed' && c.tests.some(isExpectedFailure);
+  return (
+    result === 'failed' &&
+    c.verdict !== 'failed' &&
+    c.tests.some(isExpectedFailure) &&
+    !c.tests.some(isDefectFixme)
+  );
 }
 
 /**
