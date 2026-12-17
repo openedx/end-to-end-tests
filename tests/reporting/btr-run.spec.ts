@@ -75,14 +75,19 @@ test.describe('noteFor', { tag: '@unit' }, () => {
     );
   });
 
-  test('keeps a failure note over a dispute', () => {
+  test('appends a dispute to a failure note', () => {
     const a = attempt({
       status: 'failed',
       rawStatus: 'failed',
       annotations: [{ type: 'sheet_dispute', description: 'the sheet names a removed view' }],
       errorMessage: 'expect(received).toBe(expected)',
     });
-    expect(noteFor(a, 1)).toBe('failed: expect(received).toBe(expected)');
+    expect(noteFor(a, 1)).toBe(
+      'failed: expect(received).toBe(expected); disputed: the sheet names a removed view',
+    );
+    expect(noteFor({ ...a, rawStatus: 'timedOut', errorMessage: undefined }, 1)).toBe(
+      'timed out; disputed: the sheet names a removed view',
+    );
   });
 
   test('reports a runtime skip with its reason', () => {

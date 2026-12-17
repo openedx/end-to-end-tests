@@ -190,8 +190,10 @@ function disputeNote(annotations: readonly Annotation[]): string | undefined {
 /**
  * Builds the note the sheet shows for a test, from its final attempt and how many
  * attempts it took. One line; empty when the test passed first time with nothing
- * to say. A passing test that disputes the sheet (`disputed(...)`) always says so,
- * so its green row is never read as "the sheet's words were verified".
+ * to say. A test that disputes the sheet (`disputed(...)`) always says so when it
+ * ran: passing, so its green row is never read as "the sheet's words were
+ * verified"; failing, so the failure is not read as the sheet's expectation
+ * failing.
  */
 export function noteFor(final: RunAttempt, attempts: number): string {
   const { annotations } = final;
@@ -222,7 +224,9 @@ export function noteFor(final: RunAttempt, attempts: number): string {
     const a11y = final.a11yFailures.length > 0 ? `a11y: ${final.a11yFailures.join('; ')}` : '';
     const error = final.errorMessage ? errorSnippet(final.errorMessage) : '';
     const detail = a11y || error;
-    return detail ? `${label}: ${detail}` : label;
+    const failure = detail ? `${label}: ${detail}` : label;
+    const dispute = disputeNote(annotations);
+    return dispute ? `${failure}; ${dispute}` : failure;
   }
 
   const dispute = disputeNote(annotations);
