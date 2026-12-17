@@ -1,0 +1,374 @@
+name: Daily housekeeping
+
+# Three things this repository tracks by hand go stale without anyone here
+# hearing of it. Once a day, check each and keep one issue open for as long as
+# it needs attention: opened when something moves, rewritten when it moves
+# again, closed when the repository has caught up.
+#
+#   btr-drift   The BTR Release Test Plan sheet against the version the specs
+#               were written against (`.ci/btr-test-plan/<release>.json`). See
+#               DEVELOPER.md, "When the BTR test plan sheet changes".
+#   findings    The upstream issues and pull requests `docs/findings.md` links
+#               to against the state the log accounts for
+#               (`.ci/findings-upstream.json`). See DEVELOPER.md, "When an
+#               upstream issue moves".
+#   coverage    The "Cases needing a manual check" table of
+#               `docs/coverage_gaps.md`, which decides the sheet's
+#               `E2E Manual Check` column, against the tests as they are now.
+#               See DEVELOPER.md, "Refreshing the coverage-gaps table".
+#
+# The first two only read and compare. `btr-drift` fetches the sheet's CSV
+# export without credentials (it has none, and so cannot change the sheet);
+# `findings` reads public issues with a token that has `contents: read`.
+#
+# `coverage` needs a judgement: whether a test checks all of what a case asks
+# for. A script lists the cases whose tests or wording changed since the table
+# was last reviewed; Claude Code reads each against its tests and writes a
+# decision; the script keeps the decisions that fit, edits a copy of the table
+# and writes the proposal. As in triage_scheduled_run.yml, the job that runs
+# Claude holds no GitHub token (its only permission is `id-token: write`, for
+# the token exchange with Anthropic), has no network tools and can write only
+# under housekeeping/out/. Decisions are remembered in the Actions cache by a
+# hash of what they rest on, so Claude runs only on days when a case on the
+# list has changed. Repository variables HOUSEKEEPING_MODEL and
+# HOUSEKEEPING_MAX_USD override the model and the spending cap.
+#
+# `issue` holds `issues: write` and runs no repository code: it only posts the
+# report a check uploaded. Each check stays in dry run until its repository
+# variable is 'true' (BTR_DRIFT_FILE_ISSUES, FINDINGS_STATUS_FILE_ISSUES,
+# COVERAGE_GAPS_FILE_ISSUES); a manual run chooses with `dry_run`.
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report what would happen to the issues.'
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: daily-housekeeping
+  cancel-in-progress: false
+
+jobs:
+  btr-drift:
+    # A fork's schedule has no business filing issues about the upstream sheet.
+    if: github.event_name != 'schedule' || github.repository == 'openedx/end-to-end-tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [willow]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # No `npm ci`: the script uses Node's standard library only.
+      - name: Compare the sheet with the lock file
+        env:
+          RELEASE: ${{ matrix.release }}
+        run: node scripts/check-btr-drift.mts --release "$RELEASE" --out drift-out
+
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: btr-drift-${{ matrix.release }}
+          path: drift-out
+          if-no-files-found: error
+          retention-days: 30
+
+  findings:
+    if: github.event_name != 'schedule' || github.repository == 'openedx/end-to-end-tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # The token only lifts the anonymous rate limit: the issues read are
+      # public, most of them in other repositories.
+      - name: Compare the linked issues with the lock file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-findings-status.mts --out findings-out
+
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: findings-status
+          path: findings-out
+          if-no-files-found: error
+          retention-days: 30
+
+  coverage:
+    if: github.event_name != 'schedule' || github.repository == 'openedx/end-to-end-tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      id-token: write
+    env:
+      RELEASE: willow
+      CLAUDE_CODE_VERSION: 2.1.285
+      REVIEW_MODEL: ${{ vars.HOUSEKEEPING_MODEL || 'claude-opus-5-5' }}
+      REVIEW_MAX_USD: ${{ vars.HOUSEKEEPING_MAX_USD || '10' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # Full history, back to the commit the table was last reviewed against;
+      # no stored credentials.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # Earlier runs' decisions. Only a saving: each is checked against the
+      # worklist again before it is used, and a lost cache costs one review.
+      - name: Restore earlier decisions
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: housekeeping/memo.json
+          key: coverage-gaps-memo-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: coverage-gaps-memo-
+
+      - name: List the cases to read again
+        id: plan
+        run: |
+          node scripts/check-coverage-gaps.mts plan --release "$RELEASE" \
+            --out housekeeping/in --memo housekeeping/memo.json
+
+      - name: Install Claude Code
+        if: steps.plan.outputs.pending != '0'
+        run: |
+          set -euo pipefail
+          npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          claude --version
+
+      # The same arrangement as the Diagnose step of triage_scheduled_run.yml,
+      # which explains each part: workload identity federation instead of a
+      # stored key, a loop that keeps the short-lived GitHub OIDC token fresh,
+      # and a Claude process that can neither mint tokens nor read the file.
+      #
+      # Never fails the job: without a review the next step reports the cases
+      # as unread and they are tried again tomorrow.
+      - name: Review the cases
+        if: steps.plan.outputs.pending != '0'
+        env:
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_016yWVbvUDQSMTdngm8E6MDk
+          ANTHROPIC_ORGANIZATION_ID: 7f2aa3fa-2827-45e8-b0d9-06c8e7c5b3c9
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01TTYY7nnP93Esd66rYX3CBj
+          ANTHROPIC_WORKSPACE_ID: wrkspc_012jzzuq3F2pUKdttnkR44zF
+        run: |
+          set -uo pipefail
+          mkdir -p housekeeping/out
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::warning::No GitHub OIDC token available (the job needs id-token: write); skipping the review."
+            exit 0
+          fi
+          OIDC="${RUNNER_TEMP}/anthropic-oidc"
+          mkdir -m 700 "$OIDC"
+          export ANTHROPIC_IDENTITY_TOKEN_FILE="${OIDC}/jwt"
+          fetch_jwt() {
+            local jwt
+            jwt=$(curl -sSf -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://api.anthropic.com" | jq -r '.value // empty') \
+              && [ -n "$jwt" ] || return 1
+            echo "::add-mask::${jwt}"
+            printf '%s\n' "$jwt" >> "${OIDC}/issued"
+            printf '%s' "$jwt" > "${OIDC}/jwt.tmp" && mv "${OIDC}/jwt.tmp" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          }
+          if ! fetch_jwt; then
+            echo "::warning::Could not get a GitHub OIDC token; skipping the review."
+            exit 0
+          fi
+          (while sleep 120; do fetch_jwt || echo "::warning::GitHub OIDC token refresh failed."; done) &
+          REFRESH=$!
+          # However the step ends, stop refreshing and drop the tokens.
+          trap 'pkill -P "$REFRESH" 2> /dev/null; kill "$REFRESH" 2> /dev/null; rm -rf "$OIDC"' EXIT
+
+          # A stray key or token would outrank federation, so none reaches Claude.
+          code=0
+          env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
+              -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN \
+            claude -p \
+            --model "$REVIEW_MODEL" \
+            --max-budget-usd "$REVIEW_MAX_USD" \
+            --permission-mode dontAsk \
+            --settings .github/housekeeping/claude-settings.json \
+            --setting-sources user \
+            --strict-mcp-config \
+            --no-session-persistence \
+            --output-format json \
+            < .github/housekeeping/coverage-gaps-prompt.md \
+            > housekeeping/out/session.json 2> housekeeping/out/claude-stderr.txt || code=$?
+          # No credential may leave the runner: neither a GitHub token issued
+          # here nor an Anthropic key or token.
+          if grep -rqF -f "${OIDC}/issued" housekeeping/out || grep -rqE 'sk-ant-[a-z]+[0-9]*-' housekeeping/out; then
+            rm -rf housekeeping/out
+            echo "::warning::The review output contained a credential and was discarded."
+            exit 0
+          fi
+          # Claude Code reports API and auth failures (a refused token
+          # exchange, say) in the JSON's `result`, not on stderr. Whatever it
+          # decided before stopping (the spending cap, say) is still used.
+          if [ "$code" -ne 0 ] || jq -e '.is_error == true' housekeeping/out/session.json > /dev/null 2>&1; then
+            REASON=$(jq -r '.result // empty' housekeeping/out/session.json 2> /dev/null | tr '\n' ' ' | cut -c1-500)
+            [ -n "$REASON" ] || REASON=$(tail -c 500 housekeeping/out/claude-stderr.txt | tr '\n' ' ')
+            echo "::warning::The review did not finish (claude exited ${code}): ${REASON:-no error message}"
+          fi
+
+      # Without Claude: keeps the decisions that fit the worklist, edits a
+      # copy of the table and writes the issue body.
+      - name: Write the proposal
+        if: ${{ !cancelled() && steps.plan.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          node scripts/check-coverage-gaps.mts propose --release "$RELEASE" \
+            --out housekeeping/out --memo housekeeping/memo.json \
+            --review housekeeping/out/review.json
+          cp housekeeping/out/memo.json housekeeping/memo.json
+
+      - name: Remember the decisions
+        if: ${{ !cancelled() && steps.plan.outputs.pending != '0' && hashFiles('housekeeping/memo.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: housekeeping/memo.json
+          key: coverage-gaps-memo-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-gaps
+          path: housekeeping/out
+          if-no-files-found: error
+          retention-days: 30
+
+  # One issue per check and scope, found again by the marker in its first
+  # line. A check whose report is missing (its job failed) fails its own leg
+  # here and leaves its issue as it is.
+  issue:
+    needs: [btr-drift, findings, coverage]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'openedx/end-to-end-tests') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - artifact: btr-drift-willow
+            report: btr-drift
+            key: btr-sheet-drift
+            scope: willow
+            variable: BTR_DRIFT_FILE_ISSUES
+          - artifact: findings-status
+            report: findings-status
+            key: findings-status
+            scope: upstream
+            variable: FINDINGS_STATUS_FILE_ISSUES
+          - artifact: coverage-gaps
+            report: coverage-gaps
+            key: coverage-gaps
+            scope: willow
+            variable: COVERAGE_GAPS_FILE_ISSUES
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPORT: ${{ matrix.report }}
+      KEY: ${{ matrix.key }}
+      SCOPE: ${{ matrix.scope }}
+      DRY_RUN: ${{ (github.event_name == 'schedule' && vars[matrix.variable] != 'true') || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Download the report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: report
+
+      - name: Open, update or close the issue
+        run: |
+          set -euo pipefail
+          JSON="report/${REPORT}.json"
+          BODY="report/${REPORT}.md"
+          LABEL="$KEY"
+          MARKER="<!-- ${KEY}: ${SCOPE} -->"
+          DRIFTED=$(jq -r .drifted "$JSON")
+          FINGERPRINT="<!-- ${KEY}-fingerprint: $(jq -r .fingerprint "$JSON") -->"
+          TITLE=$(jq -r .title "$JSON")
+          OPEN=$(gh issue list -R "$GITHUB_REPOSITORY" --label "$LABEL" --state open \
+              --limit 200 --json number,body \
+            | jq -c --arg m "$MARKER" '[.[] | select(.body | contains($m))] | first // empty')
+          EXISTING=$(jq -r '.number // empty' <<< "${OPEN:-null}")
+          say() { echo "### $1" >> "$GITHUB_STEP_SUMMARY"; }
+
+          # A check that could not finish says nothing either way.
+          if [ "$(jq -r '.inconclusive // false' "$JSON")" = "true" ]; then
+            say "${KEY} (${SCOPE}): the check did not finish; ${EXISTING:+#${EXISTING} }left as it is."
+            exit 0
+          fi
+
+          if [ "$DRIFTED" != "true" ]; then
+            if [ -z "$EXISTING" ]; then
+              say "${KEY} (${SCOPE}): nothing to report, no open issue."
+            elif [ "$DRY_RUN" = "true" ]; then
+              say "Dry run: would close #${EXISTING} (${KEY}, ${SCOPE}: nothing left to report)"
+            else
+              gh issue close "$EXISTING" -R "$GITHUB_REPOSITORY" \
+                --comment "Nothing left to report: ${RUN_URL}"
+              say "Closed #${EXISTING}"
+            fi
+            exit 0
+          fi
+
+          if [ -n "$EXISTING" ]; then
+            if jq -e --arg f "$FINGERPRINT" '.body | contains($f)' <<< "$OPEN" > /dev/null; then
+              say "${KEY} (${SCOPE}): unchanged since #${EXISTING} was last written."
+            elif [ "$DRY_RUN" = "true" ]; then
+              say "Dry run: would rewrite #${EXISTING} (${KEY}, ${SCOPE}: the report changed)"
+            else
+              gh issue edit "$EXISTING" -R "$GITHUB_REPOSITORY" --body-file "$BODY"
+              gh issue comment "$EXISTING" -R "$GITHUB_REPOSITORY" \
+                --body "Something moved again; the description above is rewritten. ${RUN_URL}"
+              say "Rewrote #${EXISTING}"
+            fi
+            exit 0
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            say "Dry run: would open \"${TITLE}\" (label: ${LABEL}); the report is in the check job's summary"
+            exit 0
+          fi
+          gh label create "$LABEL" -R "$GITHUB_REPOSITORY" --color fbca04 \
+            --description "Filed by daily_housekeeping.yml" 2> /dev/null || true
+          URL=$(gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" \
+            --body-file "$BODY" --label "$LABEL")
+          say "Opened ${URL}"

@@ -243,7 +243,7 @@ other wording than the sheet has today.
 5. Both columns can be hidden.
 
 A case is marked only when the suite has a hash for it. A case with no spec
-has no `Export` row and is never marked. The daily `BTR sheet drift` workflow
+has no `Export` row and is never marked. The `Daily housekeeping` workflow
 reports the same differences as an issue in this repository; the colours are
 for the people working in the sheet.
 
@@ -292,4 +292,7 @@ sheet. Then:
 - **An `.xlsx` download freezes the values**, which makes it a usable snapshot.
 - **`E2E Manual Check` is only as current as
   [`coverage_gaps.md`](coverage_gaps.md)**, the hand-maintained table behind
-  it.
+  it: a case with passing tests reads `no` unless that table lists it. The
+  `Daily housekeeping` workflow proposes changes to the table when a listed
+  case's tests change; see "Refreshing the coverage-gaps table" in
+  [DEVELOPER.md](../DEVELOPER.md).
