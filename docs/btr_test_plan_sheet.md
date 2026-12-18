@@ -67,13 +67,22 @@ publish from a commit that has the test-plan lock file.
   anyone with the link can fill in the tester columns, but inserting a column
   and editing the header row are limited to the people its protection names.
   Step 1 has to be done signed in as one of them.
+- **Every case row has a test id in column A.** The results are looked up by
+  id, so a row without one shows nothing in the E2E columns, even when the
+  suite has a spec for the case. The `Dashboard` tab counts "Tests missing an
+  ID"; it should read 0.
+- **The `Dashboard` tab is live.** Its total should equal the number of case
+  rows. Step 1 uses the Dashboard to prove that inserting a column broke
+  nothing, which it cannot do if every figure is 0 to begin with.
 - **Work on a copy first** (File → Make a copy), and wire the copy to a copy of
   the results sheet if the real one is not publishing yet. Moving the copy over
   to the real results sheet later is one URL (step 7).
 - **Formula separators.** The formulas below use `,` between arguments. A sheet
   whose locale writes decimals with a comma (the Willow sheet's does) wants `;`
   instead: `VLOOKUP(A4:A1000; '_e2e'!A:E; 2; 0)`. The `;` inside `{"header"; ...}`
-  stays as it is in both.
+  stays as it is in both. The completion figure in row 1 tells which a sheet
+  is: `0,0%` wants `;`, `0.0%` wants `,`. The locale is a setting of each
+  spreadsheet (File → Settings), so a copy can differ from its original.
 
 ## 1. Insert the `E2E Result` column
 
@@ -112,6 +121,9 @@ the script work either way.
    =IMPORTRANGE("<the results sheet's URL>", "Export!A:H")
    ```
 
+   On a comma-decimal sheet the separator is `;` (see "Before you start");
+   with `,` the cell reports a formula parse error.
+
 3. Click the cell's **Allow access** prompt. It appears once per sheet copy,
    and any editor of the test-plan sheet can accept it, because the results
    sheet is readable by anyone with the link.
@@ -128,18 +140,25 @@ three free columns to the right of the last one (`W3`, `X3` and `Y3` on the
 Willow sheet):
 
 ```
-B3  ={"E2E Result"; IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 2, 0), "unverified"))}
-W3  ={"E2E Manual Check"; IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 3, 0), "yes"))}
-X3  ={"E2E Notes"; IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 4, 0), "no automated test"))}
-Y3  ={"E2E Test Run"; IF(A4:A1000="", "", HYPERLINK(IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 5, 0), '_e2e'!$H$3), "run " & '_e2e'!$H$2))}
+B3  ={"E2E Result"; ARRAYFORMULA(IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 2, 0), "unverified")))}
+W3  ={"E2E Manual Check"; ARRAYFORMULA(IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 3, 0), "yes")))}
+X3  ={"E2E Notes"; ARRAYFORMULA(IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 4, 0), "no automated test")))}
+Y3  ={"E2E Test Run"; ARRAYFORMULA(IF(A4:A1000="", "", HYPERLINK(IFNA(VLOOKUP(A4:A1000, '_e2e'!A:E, 5, 0), '_e2e'!$H$3), "run " & '_e2e'!$H$2)))}
 ```
+
+The `ARRAYFORMULA` is what makes each formula fill its column. Without it the
+header cell shows `#VALUE!` ("the default output of this reference is a single
+cell in the same row"). On a comma-decimal sheet, swap every `,` between
+arguments for `;` here too, as in "Before you start".
 
 Then:
 
 1. In `B2`, `='_e2e'!H7`, so testers see which run the results are from and
    that they come from `main`.
 2. Remove the data validation the new columns inherited from their neighbour
-   (on the Willow sheet, `W:Y` took the `Retested?` dropdown).
+   (on the Willow sheet, `W:Y` took the `Retested?` dropdown). Until then every
+   cell is flagged "Invalid: Input must be an item on the specified list",
+   though the values are right.
 3. Protect column B and the three trailing columns (Data → Protect sheets and
    ranges; "show a warning" is enough). A value typed into any data cell of
    one of these columns blanks the whole column, with `#REF!` in its header,
@@ -147,9 +166,10 @@ Then:
 4. Optional: a saved filter view "Needs manual testing", on
    `E2E Manual Check` = `yes`.
 
-A case the run has no row for reads `unverified` / `yes` / `no automated
-test`, which is the safe default for a case added to the sheet after the specs
-were written.
+Nothing to do here, but worth knowing: when a test id is not in the imported
+results, the three columns fall back to `unverified`, `yes` and `no automated
+test`. That is what a case shows when it was added to the sheet after the specs
+were written, and it is the safe reading: a person has to test it.
 
 ## 4. Check the columns against `Export`
 
@@ -163,7 +183,7 @@ were written.
 ## 5. Install the Apps Script
 
 The script is
-[`scripts/btr-sheet/apps-script/test-plan-e2e.gs`](../scripts/btr-sheet/apps-script/test-plan-e2e.gs).
+[`scripts/btr-sheet/apps-script/test-plan-e2e.gs`](../scripts/btr-sheet/apps-script/test-plan-e2e.gs).at
 
 1. In the test-plan sheet: Extensions → Apps Script. Replace the editor's
    contents with the file's, and set `SHEET_NAME` at the top to the tests tab's
@@ -189,7 +209,13 @@ For a row whose `E2E Manual Check` is `no`:
 | `failed`     | `Failed`    | `Completed` |
 
 - **Only rows nobody has started**: `Pass/Fail` empty, and `Status` empty or
-  `Not started`.
+  `Not started`. `Assigned To` is not looked at: a row a tester has claimed but
+  not started is filled like any other.
+- **The values it writes are `Passed`, `Failed` and `Completed`**, the ones the
+  Dashboard counts. Check that the `Pass/Fail` and `Status` dropdowns offer
+  exactly those before the first sync. (The Willow sheet's "Getting Started!"
+  tab tells testers to set `Status` to 'Complete'; its Dashboard counts
+  `Completed`.)
 - **Never a row that asks for a manual check.** It is not complete until a
   person has looked.
 - **Each `Pass/Fail` cell it fills gets a note** naming the value written. The
@@ -228,7 +254,7 @@ other wording than the sheet has today.
 2. Add two columns to the right of the others, with these in the header row:
 
    ```
-   Z3   ={"E2E Plan Hash"; IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:F, 6, 0), ""))}
+   Z3   ={"E2E Plan Hash"; ARRAYFORMULA(IF(A4:A1000="", "", IFNA(VLOOKUP(A4:A1000, '_e2e'!A:F, 6, 0), "")))}
    AA3  E2E Live Hash
    ```
 
@@ -257,9 +283,12 @@ that forgets the other fails the build.
 - **Development copy to the real results sheet**: change the URL in `_e2e!A1`
   and click **Allow access** again.
 - **The release's real test-plan sheet**: repeat steps 1 to 6 there. Before
-  step 1, check that the test id is still in column A and ask the BTR working
-  group whether anything outside the sheet reads its columns by position
-  (another sheet's import, a script of theirs, an `.xlsx` consumer).
+  step 1, go through "Before you start" again on that sheet, check that it is
+  the sheet the test-plan lock was taken from (`source` in
+  `.ci/btr-test-plan/<release>.json`; `npm run btr:drift -- --release <name>`
+  should report a match), and ask the BTR working group whether anything
+  outside the sheet reads its columns by position (another sheet's import, a
+  script of theirs, an `.xlsx` consumer).
 - **After the release branch is cut**: `main` drifts away from the release.
   Give the release its own entry in `.ci/openedx-releases.json`, its own
   results sheet and `BTR_SHEET_URL_<RELEASE>` variable, then point `_e2e!A1` at
@@ -267,6 +296,29 @@ that forgets the other fails the build.
 - **The next release's sheet**: lock its test plan
   (`npm run btr:drift -- --release <name> --update --sheet <url>`), then follow
   this page with the new tab name in `SHEET_NAME`.
+
+### The real Willow sheet, as found on 2026-12-17
+
+"Willow Test Sheet V2.0", read before any of the steps were done there and
+compared with the development copy as it was before its own step 1:
+
+- **The same in every respect this page relies on.** Tab `WILLOW TESTS`, header
+  in row 3, ids in column A, columns A to U in the same order, and the same 555
+  cases in the same row order, all numbered (TC-00001 to TC-00661). So the
+  column letters on this page hold: `B`, `W:Y`, then `Z` and `AA`.
+- **Identical case text**: every cell of the columns the steps do not touch
+  matches the development copy, and the sheet matches the test-plan lock, which
+  was taken from it.
+- **Comma decimals** (`0,0%`), so the formulas take `;`.
+- **A live Dashboard**: 555 tests, 456 General / 89 RBAC / 10 LTI, 0 missing an
+  id; nothing assigned, started or completed yet.
+- **The same protection**: signed out, the header row and column inserts are
+  refused and the tester columns can be filled in.
+- No formula errors on any tab, and no `_e2e` tab or E2E column yet.
+
+Not visible from outside the sheet, so still to check there: the `Status` and
+`Pass/Fail` dropdown lists, the column freeze, and whether a script is already
+bound to it.
 
 ## Updating the script
 

@@ -748,6 +748,7 @@ docs/
   findings_resolved.md # findings no longer open: fixed, by design, not reproduced
   coverage_gaps.md     # untested areas; BTR cases needing a manual check
   btr_test_plan_sheet.md  # wiring a BTR test-plan sheet to the e2e results
+  btr_sheet_for_testers.md  # what the sheet's E2E columns mean, for testers
 ```
 
 The layers have a strict dependency direction —
