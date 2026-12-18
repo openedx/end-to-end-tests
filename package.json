@@ -39,7 +39,7 @@
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
-    "eslint-plugin-playwright": "^2.12.2",
+    "eslint-plugin-playwright": "^2.12.3",
     "oxc-parser": "^0.160.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2008",
