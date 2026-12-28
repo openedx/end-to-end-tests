@@ -340,7 +340,7 @@ variable not exposed to the current branch — so the template fails rather than
 guessing which half you meant.
 
 Use a throwaway staff account, never a real administrator's: the traces and videos
-in the artifacts record the sign-in.
+in the artifacts record the sign-in. Set `E2E_TRACE: 'off'` to record no traces.
 
 ## Preparing the installation under test
 

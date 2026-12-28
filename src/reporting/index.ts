@@ -71,3 +71,5 @@ export {
   type RunTotals,
 } from './btr-run';
 export { default as BtrRunReporter, type BtrRunReporterOptions } from './btr-run-reporter';
+export { redactCredentials, redactError } from './redact';
+export { default as RedactReporter } from './redact-reporter';

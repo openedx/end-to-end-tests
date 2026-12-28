@@ -63,6 +63,12 @@ Contains:
   `test-results/a11y-violations.json` — the working list of accessibility
   violations, tagged failing / baselined / below-threshold with the pages they
   appear on.
+- `redact.ts` / `redact-reporter.ts` — mask credentials in failures. Playwright
+  prints a failed API request's headers and redirect URLs in its error, session
+  cookies and OAuth codes included. This reporter is **first** in the list and
+  masks the error, and the failure's `error-context.md`, before any other
+  reporter reads them. Not covered: traces (`--trace off` records none), text a
+  test prints itself, and a run whose `--reporter` replaces the list.
 - `timing.ts` — pure shaping (`flattenSteps`, `testRowsToCsv`, `stepRowsToCsv`)
   of per-attempt test and step timings into flat CSV rows. No Playwright types,
   so it is unit-tested directly.
