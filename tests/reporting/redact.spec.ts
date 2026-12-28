@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -141,7 +142,9 @@ test(
   'a failed API request leaves no credential in the log or the reports',
   { tag: '@unit' },
   async ({}, testInfo) => {
-    const secret = 'fake-credential';
+    // Random, so it is nowhere in this file: on a pull request Playwright's report
+    // metadata quotes the diff.
+    const secret = randomUUID();
     const reports = await reportsOfAFailedRequest(testInfo, secret);
 
     for (const [name, text] of Object.entries(reports)) {
