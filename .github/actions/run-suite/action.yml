@@ -95,6 +95,10 @@ inputs:
     description: 'The profile''s test selection, as a --grep regex (a select: delta profile). Combined with `features` so a test must match both. Empty = no selection.'
     required: false
     default: ''
+  trace:
+    description: 'Playwright --trace mode, overriding the config''s on-first-retry (e.g. off). A trace holds session cookies and the sign-in form''s password, and is uploaded with the reports. Empty = the config''s.'
+    required: false
+    default: ''
   profile:
     description: 'CI_PROFILE: the CI profile (a key of .ci/profiles.json) this job runs, recorded on every result so a merged report can tell profiles apart. Empty = none.'
     required: false
@@ -221,6 +225,7 @@ runs:
         OPENINBOX_API_KEY: ${{ inputs.openinbox_api_key }}
         SHARD: ${{ inputs.shard }}
         SELECT_GREP: ${{ inputs.select_grep }}
+        TRACE: ${{ inputs.trace }}
         RUN_ID_SUFFIX: ${{ inputs.run_id_suffix }}
         CI_PROFILE: ${{ inputs.profile }}
         PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-${{ inputs.artifact_suffix }}.zip
@@ -252,6 +257,7 @@ runs:
         if [ -n "$grep_expr" ]; then cmd+=(--grep "$grep_expr"); fi
         if [ -n "$grep_invert_expr" ]; then cmd+=(--grep-invert "$grep_invert_expr"); fi
         if [ -n "$SHARD" ]; then cmd+=(--shard "$SHARD"); fi
+        if [ -n "$TRACE" ]; then cmd+=(--trace "$TRACE"); fi
         echo "Running: ${cmd[*]}"
         "${cmd[@]}"
 

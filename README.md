@@ -607,6 +607,7 @@ rules) stay isolated from each other:
 | `saltire_base_url`         | With `saltire`: its origin (https only). Empty = `https://saltire.lti.app`.                                                                                                        |
 | `domains` / `features`     | Same filters as above.                                                                                                                                                             |
 | `exclude_features`         | Space-separated tags to exclude (mapped to `--grep-invert`, e.g. `@unit`). Empty = exclude nothing.                                                                                |
+| `trace`                    | `off` (default) or `on-first-retry`. Traces hold session cookies and the admin password; turn on only for a throwaway target.                                                      |
 | `openedx_release`          | Release the target runs (a key of `.ci/openedx-releases.json`). Enables publishing to that release's BTR results sheet. Empty = no publish.                                        |
 | `btr_sheet_url`            | Override sheet URL for this run; requires `openedx_release`.                                                                                                                       |
 
@@ -671,10 +672,10 @@ should reuse the same runnable unit and supply only the target.
 Both own the same thing - the image, the install, the Playwright command line,
 and the report artifacts - so the consuming pipeline is left with the target's
 origins, its readiness check, and its credentials. Their inputs correspond:
-`domains` / `features` / `exclude_features` / `select_grep` / `shard` on the
-action are `E2E_DOMAINS` / `E2E_FEATURES` / `E2E_EXCLUDE_FEATURES` /
-`E2E_SELECT_GREP` / `E2E_SHARD` in the template, and adding one to either
-generally means adding it to both. Inputs that
+`domains` / `features` / `exclude_features` / `select_grep` / `shard` / `trace`
+on the action are `E2E_DOMAINS` / `E2E_FEATURES` / `E2E_EXCLUDE_FEATURES` /
+`E2E_SELECT_GREP` / `E2E_SHARD` / `E2E_TRACE` in the template, and adding one to
+either generally means adding it to both. Inputs that
 only set an environment variable (`mail_provider`, `profile`, `run_id_suffix`, …)
 need nothing in the template: a consuming job sets them as `variables:`.
 

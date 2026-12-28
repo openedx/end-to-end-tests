@@ -802,6 +802,9 @@ Decide which one is right before writing the assertion.
   since `TIMEOUTS` is tuned for browser actions; keep them named and documented.
 - Only `.env.example` is committed. Never commit a real `.env` or captured auth
   state (`.auth/`); both are gitignored.
+- Logs and reports are often readable by more people than the credentials are.
+  Credentials in a failure's error are masked (`src/reporting/redact.ts`); a new
+  header that carries one belongs in that list. Never `console.log` one.
 
 ## Accessibility
 

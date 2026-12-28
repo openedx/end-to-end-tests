@@ -96,6 +96,13 @@ on:
         description: 'Feature/tags to exclude, space-separated (e.g. "@unit"). Empty = exclude nothing.'
         type: string
         default: ''
+      trace:
+        description: 'Record a Playwright trace when a test is retried. Traces hold session cookies and the admin password, and anyone who can read this repository can download them: turn on only for a throwaway target.'
+        type: choice
+        default: 'off'
+        options:
+          - 'off'
+          - on-first-retry
       openedx_release:
         description: 'Open edX release the target runs (a key of .ci/openedx-releases.json, e.g. verawood). Enables publishing BTR results to that release''s sheet. Empty = do not publish.'
         type: string
@@ -270,6 +277,7 @@ jobs:
           domains: ${{ inputs.domains }}
           features: ${{ inputs.features }}
           exclude_features: ${{ inputs.exclude_features }}
+          trace: ${{ inputs.trace }}
           artifact_suffix: ${{ inputs.environment }}
 
       # One unsharded run: its single blob report goes through the same merge

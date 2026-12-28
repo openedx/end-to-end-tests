@@ -9,6 +9,8 @@ import type { ReporterDescription } from '@playwright/test';
  * for both.
  */
 const BASE_REPORTERS: ReporterDescription[] = [
+  // First: masks credentials in each failure before the reporters below see it.
+  ['./src/reporting/redact-reporter.ts'],
   ['list'],
   ['html', { open: 'never' }],
   ['./src/reporting/coverage-reporter.ts'],

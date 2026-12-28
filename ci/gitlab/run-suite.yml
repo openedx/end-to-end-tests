@@ -86,6 +86,10 @@
 #   E2E_SHARD           "<index>/<total>", e.g. "2/4", to run one shard of the selection.
 #                       Empty runs all of it. Pairs with GitLab's `parallel:` — see
 #                       README.md. (`shard` there.)
+#   E2E_TRACE           Playwright's `--trace` mode, e.g. "off". Empty = the suite's own
+#                       (on-first-retry). A trace holds session cookies and the sign-in
+#                       form's password, and is kept in the job's artifacts. (`trace`
+#                       there.)
 #   E2E_JUNIT           where to write the JUnit XML that GitLab's Tests tab reads,
 #                       relative to the suite. Overriding it also needs the matching
 #                       `artifacts:reports:junit` path overridden on the extending job.
@@ -109,6 +113,7 @@
     E2E_EXCLUDE_FEATURES: '@unit'
     E2E_SELECT_GREP: ''
     E2E_SHARD: ''
+    E2E_TRACE: ''
     E2E_JUNIT: test-results/junit.xml
 
   script:
@@ -229,6 +234,9 @@
       fi
       if [ -n "${E2E_SHARD:-}" ]; then
         cmd+=(--shard "$E2E_SHARD")
+      fi
+      if [ -n "${E2E_TRACE:-}" ]; then
+        cmd+=(--trace "$E2E_TRACE")
       fi
       echo "Running: ${cmd[*]}"
       "${cmd[@]}"
