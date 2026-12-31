@@ -10,7 +10,7 @@ import {
   type LibraryContainer,
 } from '../../../src/api';
 import { testId } from '../../../src/reporting';
-import { LIBRARY_A11Y_BASELINE, LIBRARY_TAGS, label } from './helpers';
+import { LIBRARY_BREADCRUMB_A11Y_BASELINE, LIBRARY_TAGS, label } from './helpers';
 
 /**
  * Sections and subsections in a content library: create (TC-00349, TC-00350),
@@ -47,7 +47,7 @@ test.describe(
         await expect(page).toHaveURL((url) => url.pathname.includes(`/section/${created.id}`));
         await checkA11y(page, {
           label: 'library-section',
-          additionalBaseline: LIBRARY_A11Y_BASELINE,
+          additionalBaseline: LIBRARY_BREADCRUMB_A11Y_BASELINE,
         });
       },
     );

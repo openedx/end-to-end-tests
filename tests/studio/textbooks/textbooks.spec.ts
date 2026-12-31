@@ -54,9 +54,10 @@ test.describe(
         // only, so every other rule still gates here and these two still gate
         // every other page. The `button-name` entry comes out once the oldest
         // supported release has the labelled card actions `main` already ships.
+        // `LIB-007`: `link-name` is the breadcrumb's empty last crumb.
         await checkA11y(page, {
           label: 'studio-textbooks',
-          additionalBaseline: ['list', 'button-name'],
+          additionalBaseline: ['list', 'button-name', 'link-name'],
         });
       },
     );

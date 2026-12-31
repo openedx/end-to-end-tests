@@ -51,9 +51,13 @@ test.describe(
         .poll(() => oraGradingPage.rowStatus(ungraded.identity.username))
         .toBe('ungraded');
       await expect.poll(() => oraGradingPage.rowStatus(graded.identity.username)).toBe('graded');
-      // `ORA-001`: the icon link beside the ORA's name is unnamed (`link-name`,
-      // which the global baseline already tolerates for `BASE-001`).
-      await checkA11y(page, { label: 'ora-grading-list', include: 'main' });
+      // `ORA-001`: the icon link beside the ORA's name is unnamed. `link-name` is
+      // baselined on this scan only.
+      await checkA11y(page, {
+        label: 'ora-grading-list',
+        include: 'main',
+        additionalBaseline: ['link-name'],
+      });
     });
 
     test("opens a learner's submission and shows the response", async ({

@@ -58,25 +58,15 @@ test.describe('Course catalog discovery', () => {
     'a11y: the shell chrome labels its brand links',
     { tag: ['@smoke', '@frontend-base'] },
     async ({ page, catalogPage }) => {
-      // The frontend-base shell's header and footer each wrap the site logo in a
-      // link with no accessible name, so every page served in that shell fails
-      // `image-alt` (critical) and `link-name` (serious) — the catalog is simply
-      // where the suite meets it first. Both rules are in the global known-debt
-      // baseline, so the scans above pass; this scan opts out of the baseline
-      // entirely to assert the state we actually want. `test.fail` runs the body
-      // and expects it to fail, so the day the shell is fixed this reports an
-      // unexpected pass — the signal to drop the marker and those two baseline
-      // entries from `src/a11y/baseline.ts`.
+      // Regression test for `BASE-001`: the frontend-base shell's header and footer
+      // logo links had no accessible name, so every page served in the shell failed
+      // `image-alt` (critical) and `link-name` (serious). Fixed in frontend-base
+      // 2.0.0-alpha.26. The scan names its own baseline, so tolerating either rule
+      // globally again cannot hide a regression here.
       //
-      // Gated on `@frontend-base` because the defect is the shell's: the older
-      // `frontend-component-header` labels its logo, so on an install that has
-      // opted out the body would pass and `test.fail` would report that as a
-      // failure.
-      test.fail(
-        true,
-        "BASE-001: the shell's header and footer brand links wrap an unlabelled logo image.",
-      );
-
+      // Gated on `@frontend-base` because the shell is what it is about: an install
+      // that has opted out serves the catalog with the older
+      // `frontend-component-header`.
       await catalogPage.goto();
 
       await checkA11y(page, { label: 'shell-chrome', baseline: new Set(['color-contrast']) });

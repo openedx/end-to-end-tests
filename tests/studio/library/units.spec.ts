@@ -19,7 +19,7 @@ import {
   type LibraryContainer,
 } from '../../../src/api';
 import { testId } from '../../../src/reporting';
-import { LIBRARY_A11Y_BASELINE, LIBRARY_TAGS, authorTextBlock, label } from './helpers';
+import { LIBRARY_BREADCRUMB_A11Y_BASELINE, LIBRARY_TAGS, authorTextBlock, label } from './helpers';
 
 /**
  * Units in a content library: create (TC-00336), add new (TC-00337) and
@@ -67,7 +67,10 @@ test.describe('Content library units', { tag: ['@regression', ...LIBRARY_TAGS] }
       );
       // The MFE opens the new unit's landing page.
       await expect(page).toHaveURL((url) => url.pathname.includes(`/unit/${created.id}`));
-      await checkA11y(page, { label: 'library-unit', additionalBaseline: LIBRARY_A11Y_BASELINE });
+      await checkA11y(page, {
+        label: 'library-unit',
+        additionalBaseline: LIBRARY_BREADCRUMB_A11Y_BASELINE,
+      });
     },
   );
 

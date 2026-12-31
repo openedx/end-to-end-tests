@@ -41,6 +41,16 @@ export const LIBRARY_A11Y_BASELINE: readonly string[] = [
   'scrollable-region-focusable',
 ];
 
+/**
+ * {@link LIBRARY_A11Y_BASELINE} plus `link-name`, for the collection, section and
+ * unit pages only: their breadcrumb ends in an empty crumb, there to draw a
+ * trailing separator, which renders as a link with no accessible name (`LIB-007`).
+ */
+export const LIBRARY_BREADCRUMB_A11Y_BASELINE: readonly string[] = [
+  ...LIBRARY_A11Y_BASELINE,
+  'link-name',
+];
+
 /** A short, unique label for content a test authors — safe to match in the UI as our own data. */
 export function label(tag: string, testId: string): string {
   return `E2E ${tag} ${testId.slice(-6)}`;
