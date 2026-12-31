@@ -31,7 +31,6 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `PLAT-002`  | `openedx/edx-platform` (video handlers) + `overhangio/tutor` (demo transcripts) | **filed** - [#39211](https://github.com/openedx/openedx-platform/issues/39211), still open; the Tutor half is **fixed** (2026-10-15) — [tutor#1506](https://github.com/overhangio/tutor/issues/1506) closed by [tutor#1507](https://github.com/overhangio/tutor/pull/1507) (tracked here as [#115](https://github.com/openedx/end-to-end-tests/issues/115)), no `fixme` — playback is not asserted |
 | `CAT-160`   | `openedx/frontend-app-catalog`                           | **filed** — [#160](https://github.com/openedx/frontend-app-catalog/issues/160) |
 | `CAT-161`   | `openedx/frontend-app-catalog`                           | **filed** — [#161](https://github.com/openedx/frontend-app-catalog/issues/161) |
-| `BASE-001`  | `openedx/frontend-base` (shell header/footer)            | open, `test.fail` in `discovery.spec.ts`, gated `@frontend-base`               |
 | `RBAC-001`  | `openedx/frontend-app-admin-console`                     | open, shapes every anchor in `selectors/admin-console.ts`                      |
 | `RBAC-002`  | `openedx/openedx-authz`                                  | **duplicate** - [openedx-authz#347](https://github.com/openedx/openedx-authz/issues/347) (tracked here as [#127](https://github.com/openedx/end-to-end-tests/issues/127)), `fixme` in `team-members.spec.ts` (TC-00568) |
 | `RBAC-005`  | `openedx/paragon` (`Pagination`'s Next button), seen in the admin console | **filed** - [paragon#4499](https://github.com/openedx/paragon/issues/4499) (tracked here as [#149](https://github.com/openedx/end-to-end-tests/issues/149)), pager located by position instead |
@@ -63,6 +62,7 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `LIB-003`   | `openedx/frontend-app-authoring` (library components page, `target-size` after publish) | open, no `fixme` — baselined on the `library-components` scan only; CI `main` only; TC-00321 passes |
 | `LIB-005`   | `openedx/frontend-app-authoring` (library MFE controls distinguishable only by localized labels or position) | **filed** - [frontend-app-authoring#3309](https://github.com/openedx/frontend-app-authoring/issues/3309) (tracked here as [#131](https://github.com/openedx/end-to-end-tests/issues/131)), no `fixme` — anchors are Paragon event keys, `name`/`id` attributes and positions; every positional action waits for the request it must cause |
 | `LIB-004`   | `openedx/frontend-app-authoring` (library MFE: five serious axe rules) | open, no `fixme` — baselined as `LIBRARY_A11Y_BASELINE` on the library scans only |
+| `LIB-007`   | `openedx/frontend-app-authoring` (library collection, section and unit pages and Textbooks: the breadcrumb ends in an unnamed link) | open, not filed, no `fixme` — `link-name` baselined on those four scans only |
 | `STUDIO-009` | `openedx/edx-platform` (Studio settings save endpoints renamed on `main`) | open, no `fixme` — the API client picks the route per release
 | `PLAT-009`  | `openedx/edx-platform` (course-home navigation view after a publish) | **filed** - [#39116](https://github.com/openedx/openedx-platform/issues/39116), `fixme` in `tests/studio/outline/sidebar.spec.ts` — 500 until the CMS worker outline task lands
 | `INSTR-001` | `openedx/frontend-app-instructor` (controls distinguishable only by localized labels or position)    | **filed** - [frontend-app-instructor-dashboard#257](https://github.com/openedx/frontend-app-instructor-dashboard/issues/257) (tracked here as [#134](https://github.com/openedx/end-to-end-tests/issues/134)), no `fixme` — selectors anchor on roles and structure
@@ -126,7 +126,7 @@ quoted in a test or a comment that is not in the table below is in that one.
 | `LTI-003` | `open-craft/openedx-ltistore` 1.1.4 + `openedx/xblock-lti-consumer` 11.5.1 (a stored LTI 1.3 configuration with the default Redirect URIs cannot launch) | **filed** - [openedx-ltistore#57](https://github.com/open-craft/openedx-ltistore/issues/57) (reported 2026-08-14; the maintainers suspect xblock-lti-consumer; a maintainer took up a fix 2026-12-01, no PR yet); `test.fail` in `tests/lms/lti/lti-store.spec.ts` (TC-00661), whose passing test lists the launch URL
 | `ASPECTS-008` | `openedx/tutor-contrib-aspects` (dashboard assets: "Clear all" empties the preselected course filter) | open, no `fixme` — TC-00544 clears only the learner filter, as the sheet asks
 | `ASPECTS-009` | `openedx/frontend-plugin-aspects` 3.0.1 on authoring `master`: the outline cards' Analytics buttons show the course | open, gated — TC-00314's card case needs `analytics-in-context-cards`, declared where it works
-| `ORA-001` | `openedx/frontend-app-ora-grading` (the submissions list's icon link to the ORA is unnamed) | open, not filed, no `fixme` - `link-name` on the `ora-grading-list` scan, tolerated by the global baseline's `BASE-001` entry
+| `ORA-001` | `openedx/frontend-app-ora-grading` (the submissions list's icon link to the ORA is unnamed) | open, not filed, no `fixme` - `link-name` baselined on the `ora-grading-list` scan only
 | `PLAT-012`  | `openedx/edx-platform` + `openedx/xblock-lti-consumer` (course-level LTI configurations collide on an empty block location) | **filed** - [xblock-lti-consumer#765](https://github.com/openedx/xblock-lti-consumer/issues/765), `fixme` on the Live save case in `tests/studio/pages-resources/live-settings.spec.ts`; the discussions provider-change case stops at the confirmation
 | `FILES-005` | `openedx/frontend-app-authoring` (Files page with 50 files answers a click about 14 s late on CI) | open, not filed, no `fixme` - `FilesPage.setView` waits for the click under the navigation timeout
 
@@ -295,37 +295,6 @@ Two observable halves, both `fixme` tests in `discovery.spec.ts`:
 2. the empty state drops the search and filter UI entirely and renders "There are
    currently no courses available in the catalog", which is both wrong (the
    catalog is not empty) and a dead end.
-
-### `BASE-001` — the shell's header and footer brand links have no accessible name
-
-**Where:** the page chrome every `frontend-base`-shelled MFE is served in,
-observed on the catalog MFE's screens (`/catalog/courses` and
-`/catalog/courses/{course_key}/about`) on a default Tutor `main` install with the
-"My Open edX" theme.
-
-**Finding:** the brand link — rendered once in the header and once in the footer —
-wraps a logo image with no `alt` attribute and no other content:
-
-```html
-<a class="pgn__hyperlink default-link standalone-link p-0" href="/learner-dashboard">
-  <img src="http://local.openedx.io/theming/asset/images/logo.png" style="max-height: 2rem;" />
-</a>
-```
-
-so each of the two links fails two axe rules:
-
-- `image-alt` (**critical**, WCAG 1.1.1) — 2 nodes, the header and footer logos;
-- `link-name` (**serious**, WCAG 2.4.4/4.1.2) — 2 nodes, the links wrapping them.
-
-A screen reader announces the link as its URL, and it is the first interactive
-element on every page of the MFE.
-
-**Suggested fix:** give the logo an `alt` in the shell's header and footer brand
-components (the site name is already available to them), or label the link
-itself. `alt=""` alone is not enough — the link would still have no name.
-
-**Not caught until now** because the catalog specs failed earlier, on the missing
-search field (`TUTOR-001`), before reaching their accessibility gate.
 
 ---
 
@@ -1024,6 +993,34 @@ migration stepper's library list scrolls without keyboard access).
 (`tests/studio/library/helpers.ts`) on the library scans only, so every other
 scan still guards these rules. Upstream ask: one issue per rule against the MFE.
 
+### `LIB-007` — the breadcrumb on four Studio pages ends in a link with no name
+
+**Where:** `frontend-app-authoring`, on `main` and `verawood` (CI, 2026-12-28):
+
+- the library collection page (`src/library-authoring/collections/LibraryCollectionPage.tsx`);
+- the library section page (`src/library-authoring/section-subsections/LibrarySectionPage.tsx`);
+- the library unit page, for a unit with no parent (`src/library-authoring/generic/parent-breadcrumbs/index.tsx`);
+- the course Textbooks page (`src/textbooks/hooks.tsx`).
+
+**What happens:** Paragon's `Breadcrumb` draws a separator only between links and
+before its `activeLabel`, so each page adds a last crumb with an empty `label` to
+get a trailing `>` (the library pages say so in a comment: "Adding empty
+breadcrumb to add the last `>` spacer"). It renders as
+`<a class="link-muted" href="…"></a>`, an invisible link to the page itself that
+is still in the tab order. axe reports `link-name` (serious, WCAG 2.4.4 / 4.1.2)
+on that one node.
+
+By the code, two more places do the same and no scan reaches them: the library
+subsection page (the same `ParentBreadcrumbs`) and the collection page in the
+component picker, whose first crumb is the empty one.
+
+**Suggested fix:** drop the empty crumb and pass the page's title as
+`Breadcrumb`'s `activeLabel`, which is rendered as text after a separator.
+
+**Coverage impact:** open, not filed, no `fixme`. `link-name` is baselined on the
+`library-collection`, `library-section`, `library-unit`
+(`LIBRARY_BREADCRUMB_A11Y_BASELINE`) and `studio-textbooks` scans only. Until
+`BASE-001` was fixed, the global baseline tolerated it.
 
 ### `LIB-005` — the library-authoring MFE's controls can only be told apart by localized labels or position
 
@@ -2651,12 +2648,9 @@ screen reader announces it only as "link".
 **Suggested fix:** an `aria-label` on the `Hyperlink`, or visually hidden text
 next to the icon.
 
-**Coverage impact:** open, not filed, no `fixme`. The `ora-grading-list` scan
-(`tests/lms/ora-grading/submissions.spec.ts`) is scoped to `main`, so it never
-reaches the shell's brand links, but `link-name` is in the global
-`A11Y_BASELINE` for `BASE-001`, which tolerates this node too. When
-`BASE-001`'s entries come out of the baseline, `link-name` has to be baselined
-on this scan alone.
+**Coverage impact:** open, not filed, no `fixme`. `link-name` is baselined on the
+`ora-grading-list` scan (`tests/lms/ora-grading/submissions.spec.ts`) only. Until
+`BASE-001` was fixed, the global baseline tolerated it.
 
 ## CI split — sharded runs and profiles (2026-09-24/25, suite-side)
 

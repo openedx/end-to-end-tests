@@ -46,6 +46,7 @@ If one turns out to be open after all, move it back.
 | `ASPECTS-006` | `openedx/aspects-dbt` (video marts as insert-time materialized views) | **fix merged** (2026-10-14) — [aspects-dbt#177](https://github.com/openedx/aspects-dbt/pull/177); `fixme` on TC-00548 (the outcome is timing-dependent) stays until a stack running the fix is measured
 | `LEARN-004` | `overhangio/tutor-mfe` (no in-context discussions sidebar while Learning was a frontend app and Discussions a legacy MFE) | **fixed on Tutor `main`** (2026-12-09) — [tutor-mfe#387](https://github.com/overhangio/tutor-mfe/pull/387) merged; `test.fail` lifted, TC-00029 and TC-00053 pass |
 | `AUTH-008`  | `openedx/frontend-app-authoring` (Live dialog renders an empty form when its configuration read fails) | **fixed on `master`** (2026-12-09) - [frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400) merged; the error case in `tests/studio/pages-resources/live-settings.spec.ts` is gated on `live-settings-load-error`, declared for `main` only
+| `BASE-001`  | `openedx/frontend-base` (shell header/footer logo links unnamed) | **fixed in `frontend-base`** (2026-12-23) - [frontend-base#314](https://github.com/openedx/frontend-base/issues/314) closed by [#388](https://github.com/openedx/frontend-base/pull/388), in 2.0.0-alpha.26 (tracked here as [#31](https://github.com/openedx/end-to-end-tests/issues/31)); `test.fail` lifted in `discovery.spec.ts` and both rules out of the global baseline; `verawood`'s instructor dashboard ships the 1.0.1 shell without the fix, so they are baselined on the instructor dashboard scans only |
 | `BASE-006`  | `openedx/frontend-base` (`updateSiteLanguage` races its own two requests) | **fixed in `frontend-base`** (2026-12-14) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367) merged, in 2.0.0-alpha.24; filed as [frontend-base#368](https://github.com/openedx/frontend-base/issues/368) — the preference is stored before the session is switched; the runtime `fixme` on TC-00066 is lifted, and the language-menu cases assert the switch on every signed-in path |
 | `BASE-008`  | `openedx/frontend-base` (language menu names carry no `lang`) | **fixed in `frontend-base`** (2026-12-14) - [frontend-base#367](https://github.com/openedx/frontend-base/pull/367) merged, in 2.0.0-alpha.24 — each name and the toggle label carry their language's code; TC-00066's language-menu cases read and pick languages by it |
 
@@ -975,6 +976,57 @@ skips it.
 [frontend-app-authoring#3400](https://github.com/openedx/frontend-app-authoring/pull/3400)
 (the Redux removal passes the read's error state to the dialog) merged
 2026-12-09. The case passed against that branch on a local stack the same day.
+
+### `BASE-001` — the shell's header and footer brand links have no accessible name
+
+**Where:** the page chrome every `frontend-base`-shelled MFE is served in,
+observed on the catalog MFE's screens (`/catalog/courses` and
+`/catalog/courses/{course_key}/about`) on a default Tutor `main` install with the
+"My Open edX" theme.
+
+**Finding:** the brand link — rendered once in the header and once in the footer —
+wraps a logo image with no `alt` attribute and no other content:
+
+```html
+<a class="pgn__hyperlink default-link standalone-link p-0" href="/learner-dashboard">
+  <img src="http://local.openedx.io/theming/asset/images/logo.png" style="max-height: 2rem;" />
+</a>
+```
+
+so each of the two links fails two axe rules:
+
+- `image-alt` (**critical**, WCAG 1.1.1) — 2 nodes, the header and footer logos;
+- `link-name` (**serious**, WCAG 2.4.4/4.1.2) — 2 nodes, the links wrapping them.
+
+A screen reader announces the link as its URL, and it is the first interactive
+element on every page of the MFE.
+
+**Suggested fix:** give the logo an `alt` in the shell's header and footer brand
+components (the site name is already available to them), or label the link
+itself. `alt=""` alone is not enough — the link would still have no name.
+
+**Not caught until now** because the catalog specs failed earlier, on the missing
+search field (`TUTOR-001`), before reaching their accessibility gate.
+
+**Resolution:** fixed in `frontend-base` 2.0.0-alpha.26 (2026-12-23),
+[frontend-base#388](https://github.com/openedx/frontend-base/pull/388): the
+logo's `alt` defaults to the site's name, which also names the link. Every
+frontend app in Tutor `main`'s MFE image is built into one site with one copy of
+the shell, so they all got it at once. The scheduled run of 2026-12-21 (alpha.24)
+reported `image-alt` on 70 nodes over nine apps; the runs of 2026-12-25 and
+2026-12-28 (alpha.26) report it nowhere.
+
+**Still on `verawood`.** Its instructor dashboard is the one MFE it serves in the
+shell by default, on `frontend-base` 1.0.1 (tutor-mfe 22.1.2), which has no `alt`:
+two nodes per rule on each of the ten instructor dashboard scans (CI, 2026-12-28).
+`ulmo` and older ship no `frontend-base` app.
+
+**Coverage impact:** `test.fail` is lifted from the shell scan in
+`discovery.spec.ts`, which stays as the regression test, and `image-alt` and
+`link-name` are out of the global `A11Y_BASELINE`. They are in
+`INSTRUCTOR_A11Y_BASELINE` for `verawood`, and come out once the oldest supported
+release ships the fixed shell. Taking `link-name` out of the global baseline
+exposed two defects it had hidden: `ORA-001` and `LIB-007`.
 
 ### `BASE-006` — a site-language change from the shell's Account app can revert to the old language
 

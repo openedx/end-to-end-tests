@@ -12,7 +12,7 @@ import {
   type LibraryCollection,
 } from '../../../src/api';
 import { testId } from '../../../src/reporting';
-import { LIBRARY_A11Y_BASELINE, LIBRARY_TAGS, authorTextBlock, label } from './helpers';
+import { LIBRARY_BREADCRUMB_A11Y_BASELINE, LIBRARY_TAGS, authorTextBlock, label } from './helpers';
 
 /**
  * Collections in a content library: create one (TC-00317), add a new component
@@ -45,7 +45,7 @@ test.describe('Content library collections', { tag: ['@regression', ...LIBRARY_T
       await expect(page).toHaveURL((url) => url.pathname.includes(`/collection/${created.key}`));
       await checkA11y(page, {
         label: 'library-collection',
-        additionalBaseline: LIBRARY_A11Y_BASELINE,
+        additionalBaseline: LIBRARY_BREADCRUMB_A11Y_BASELINE,
       });
     },
   );

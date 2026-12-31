@@ -28,8 +28,21 @@ export const INSTRUCTOR_TAGS: string[] = [
  * - `select-name` (critical, `INSTR-006`): the table filter selects on the
  *   Enrollments (`isBetaTester`) and Date Extensions (`blockId`) tabs have no
  *   accessible name.
+ *
+ * And debt only `verawood` still carries:
+ *
+ * - `image-alt` (critical) and `link-name` (serious), `BASE-001`: the header and
+ *   footer logo links have no accessible name. `verawood` opts out of
+ *   `frontend-base` as a whole but serves this one MFE in its 1.0.1 shell; the fix
+ *   is in 2.0.0-alpha.26, which `main` has. Both come out once the oldest
+ *   supported release ships the fixed shell.
  */
-export const INSTRUCTOR_A11Y_BASELINE = ['aria-prohibited-attr', 'select-name'] as const;
+export const INSTRUCTOR_A11Y_BASELINE = [
+  'aria-prohibited-attr',
+  'select-name',
+  'image-alt',
+  'link-name',
+] as const;
 
 /**
  * Accessibility debt of Superset's own pages (Apache Superset 6.1.0 as Aspects
