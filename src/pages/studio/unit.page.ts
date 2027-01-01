@@ -363,14 +363,29 @@ export class StudioUnitPage {
    * "Edit" in a component's iframe header — opens the MFE's editor dialog for
    * that component (the text editor for an html block), the way an author
    * overrides a library-sourced component's content in the course.
+   *
+   * The click is retried because of what Studio does when an editor closes: it
+   * hides the whole component list while it reloads, and the iframe can end up
+   * off screen. Playwright then fails to scroll the button into view, ignores
+   * that, and waits for it to be stable. That wait never ends, because Chromium
+   * runs no animation frames in an off-screen cross-origin iframe. A new click
+   * scrolls again.
    */
   async editComponentInIframe(usageKey: string): Promise<void> {
-    await this.page
+    const editButton = this.page
       .frameLocator(this.s.componentIframe)
       .locator(`[data-usage-id="${usageKey}"]`)
       .locator(COURSE_LIBRARY_SYNC_SELECTORS.iframeEditButton)
-      .first()
-      .click();
+      .first();
+    for (let attempt = 0; ; attempt += 1) {
+      await editButton.waitFor({ state: 'visible', timeout: TIMEOUTS.navigation });
+      try {
+        await editButton.click({ timeout: TIMEOUTS.iframeClickAttempt });
+        break;
+      } catch (error) {
+        if (!(error instanceof errors.TimeoutError) || attempt === 2) throw error;
+      }
+    }
     await this.page.locator(STUDIO_EDITOR_SELECTORS.editorDialog).last().waitFor();
   }
 
