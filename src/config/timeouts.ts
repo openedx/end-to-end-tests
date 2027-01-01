@@ -47,6 +47,14 @@ export const TIMEOUTS = {
   optionalOverlay: 5_000,
 
   /**
+   * One attempt at clicking a component's button in the Studio unit iframe,
+   * which is retried. A click on a visible button takes about two seconds at most
+   * on CI; one that started while the list was reloading may never finish, so it
+   * is given up early and started again.
+   */
+  iframeClickAttempt: 5_000,
+
+  /**
    * Whole-test budget for the spec that works through an entire course. Every
    * HTML block costs the platform's dwell delay, so this scales with the course:
    * the demo course's 264 HTML blocks alone account for around 22 minutes.
